@@ -1,0 +1,32 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+    expose:
+      - "80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+  backend:
+    build:
+      context: ./backend
+    expose:
+      - "8000"
+    environment:
+      FLOWBOARD_PRODUCTION: "1"
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS},localhost,127.0.0.1"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "${DJANGO_CSRF_TRUSTED_ORIGINS:?Set DJANGO_CSRF_TRUSTED_ORIGINS}"
+      SQLITE_PATH: /data/db.sqlite3
+    volumes:
+      - flowboard_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/auth/me/', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+volumes:
+  flowboard_data:
