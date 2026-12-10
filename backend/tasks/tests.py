@@ -23,6 +23,8 @@ class BoardTests(APITestCase):
         response = self.client.get("/api/columns/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual([row["name"] for row in response.data], ["À faire", "En cours", "Terminé"])
+        self.assertTrue(response.data[2]["is_done"])
+        self.assertFalse(response.data[0]["is_done"])
 
     def test_board_requires_authentication(self):
         self.client.force_authenticate(user=None)

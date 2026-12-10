@@ -7,7 +7,7 @@ from rest_framework.decorators import action
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from .models import Column, Task
+from .models import Column, Task, is_done_column_name
 from .serializers import ColumnSerializer, TaskSerializer, MoveSerializer, RegisterSerializer
 
 
@@ -38,7 +38,7 @@ def login_view(request):
     return Response({"id": user.pk, "username": user.get_username()})
 
 
-# DRF exempts function API views from middleware CSRF checks; login has no session yet.
+
 login_view = csrf_protect(login_view)
 login_view.csrf_exempt = False
 
@@ -57,12 +57,12 @@ def register_view(request):
     except IntegrityError:
         return Response({"username": ["Ce nom d’utilisateur est déjà utilisé."]}, status=400)
 
-    # L'inscription et la connexion utilisent la même session Django.
+
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return Response({"id": user.pk, "username": user.get_username()}, status=status.HTTP_201_CREATED)
 
 
-# Protection obligatoire même avant la création d'une session.
+
 register_view = csrf_protect(register_view)
 register_view.csrf_exempt = False
 
@@ -70,7 +70,7 @@ register_view.csrf_exempt = False
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def current_user(request):
-    # Il est normal de ne pas être connecté avant de saisir ses identifiants.
+
     if not request.user.is_authenticated:
         return Response(None)
     return Response({"id": request.user.pk, "username": request.user.get_username()})
@@ -92,8 +92,21 @@ class ColumnViewSet(viewsets.ModelViewSet):
     queryset = Column.objects.all()
     serializer_class = ColumnSerializer
 
+    @transaction.atomic
     def perform_create(self, serializer):
-        serializer.save(position=next_position(Column.objects.all()))
+        name = serializer.validated_data["name"]
+        is_done = is_done_column_name(name)
+        if is_done:
+            Column.objects.filter(is_done=True).update(is_done=False)
+        serializer.save(position=next_position(Column.objects.all()), is_done=is_done)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        name = serializer.validated_data.get("name", serializer.instance.name)
+        is_done = is_done_column_name(name)
+        if is_done:
+            Column.objects.exclude(pk=serializer.instance.pk).filter(is_done=True).update(is_done=False)
+        serializer.save(is_done=is_done)
 
     def destroy(self, request, *args, **kwargs):
         column = self.get_object()
@@ -137,19 +150,19 @@ class TaskViewSet(viewsets.ModelViewSet):
         index = data.validated_data["index"]
         source = task.column
 
-        # Retirer la tâche de sa liste avant de la placer au nouvel index.
+
         cards = list(destination.tasks.exclude(pk=task.pk))
         if index > len(cards):
             return Response({"detail": "Position invalide."}, status=400)
         cards.insert(index, task)
 
-        # Enregistrer le nouvel ordre.
+
         for position, card in enumerate(cards):
             card.column = destination
             card.position = position
             card.save(update_fields=["column", "position"])
 
-        # Nettoyer l'ordre de la colonne de départ si elle a changé.
+
         if source != destination:
             for position, card in enumerate(source.tasks.all()):
                 card.position = position

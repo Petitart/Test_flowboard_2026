@@ -4,7 +4,7 @@ import { CdkDropList, CdkDropListGroup, CdkDrag, CdkDragDrop } from '@angular/cd
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { Column, Task, TaskDraft, today } from './models';
+import { Column, Task, TaskDraft } from './models';
 import { TaskCard } from './task-card';
 import { TaskForm } from './task-form';
 import { LoginPage } from './login/login.page';
@@ -54,7 +54,16 @@ export class App implements OnInit {
   });
 
   doneCount = computed(() => this.tasks().filter(task => this.columns().some(column => column.id === task.column && column.is_done)).length);
-  lateCount = computed(() => this.tasks().filter(task => task.due_date < today() && !this.columns().some(column => column.id === task.column && column.is_done)).length);
+  doneLabel = computed(() => {
+    const columnName = this.columns().find(column => column.is_done)?.name.trim();
+    return columnName && columnName.toLocaleLowerCase('fr-FR') !== 'terminé' ? columnName : 'Terminées';
+  });
+  inProgressTasks = computed(() => {
+    const columnIds = new Set(this.columns()
+      .filter(column => column.name.trim().toLocaleLowerCase('fr-FR') === 'en cours' && !column.is_done)
+      .map(column => column.id));
+    return this.tasks().filter(task => columnIds.has(task.column));
+  });
 
   ngOnInit() {
     this.applyTheme();
@@ -128,6 +137,10 @@ export class App implements OnInit {
     return this.tasks().filter(task => task.priority === priority).length;
   }
 
+  isNamedColumn(column: Column, name: string) {
+    return column.name.trim().toLocaleLowerCase('fr-FR') === name.toLocaleLowerCase('fr-FR');
+  }
+
   clearFilters() {
     this.search.set('');
     this.priority.set('');
@@ -136,12 +149,12 @@ export class App implements OnInit {
 
   toggleTheme() {
     this.dark.update(value => !value);
-    // Seule la préférence d'affichage est stockée dans le navigateur.
+
     localStorage.setItem('flowboard-theme', this.dark() ? 'dark' : 'light');
     this.applyTheme();
   }
 
-  // Les couleurs sont appliquées à tout le document, y compris les fenêtres et le drag & drop.
+
   private applyTheme() {
     document.documentElement.classList.toggle('dark', this.dark());
   }

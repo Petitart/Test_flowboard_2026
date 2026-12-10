@@ -1,6 +1,10 @@
 from django.db import models
 
 
+def is_done_column_name(name):
+    return name.strip().casefold() == "terminé"
+
+
 class Column(models.Model):
     name = models.CharField(max_length=60, unique=True)
     position = models.PositiveIntegerField(default=0)

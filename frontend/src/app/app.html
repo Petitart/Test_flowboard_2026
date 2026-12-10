@@ -34,8 +34,18 @@
 
     <section class="stats" aria-label="Statistiques">
       <div class="stat"><span>Total des tâches</span><strong>{{ tasks().length }}</strong></div>
-      <div class="stat"><span>Terminées</span><strong class="good-text">{{ doneCount() }}</strong></div>
-      <div class="stat"><span>En retard</span><strong class="danger-text">{{ lateCount() }}</strong></div>
+      <div class="stat"><span>{{ doneLabel() }}</span><strong class="good-text">{{ doneCount() }}</strong></div>
+      <div class="stat in-progress-stat">
+        <span>En cours</span>
+        <strong>{{ inProgressTasks().length }}</strong>
+        @if (inProgressTasks().length) {
+          <ul class="in-progress-list">
+            @for (task of inProgressTasks(); track task.id) { <li>{{ task.title }}</li> }
+          </ul>
+        } @else {
+          <p class="in-progress-empty">Aucune tâche en cours.</p>
+        }
+      </div>
       <div class="stat priorities">
         <span>Priorités</span>
         <div class="priority-breakdown">
@@ -101,7 +111,10 @@
     } @else {
       <section class="board" cdkDropListGroup aria-label="Tableau Kanban">
         @for (column of columns(); track column.id) {
-          <section class="column" [class.done-column]="column.is_done">
+          <section class="column" [class.done-column]="column.is_done"
+                   [class.column-in-progress]="isNamedColumn(column, 'En cours')"
+                   [class.column-waiting]="isNamedColumn(column, 'En attente')"
+                   [class.column-todo]="isNamedColumn(column, 'À faire')">
             <div class="column-header">
               <div><h2>{{ column.name }}</h2><span class="count">{{ countFor(column.id) }}</span></div>
               <div class="column-actions">
@@ -116,7 +129,7 @@
                 <div class="empty-card" aria-live="polite">{{ filterActive() ? 'Aucun résultat' : 'Aucune tâche' }}</div>
               }
             </div>
-            @if (column.name !== 'En cours' && !column.is_done) {
+            @if (column.position < 3 && column.name !== 'En cours' && !isNamedColumn(column, 'En attente') && !column.is_done) {
               <button type="button" class="column-add" (click)="openTask(column.id)" [disabled]="busy()">+ Ajouter une tâche</button>
             }
           </section>

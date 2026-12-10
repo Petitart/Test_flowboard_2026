@@ -3,7 +3,6 @@ import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Paramètres pour une utilisation locale uniquement.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "flowboard-local-dev-key-not-for-production")
 DEBUG = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]

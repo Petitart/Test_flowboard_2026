@@ -3,7 +3,7 @@
 .login-brand {
   display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
   padding: 48px clamp(28px, 5vw, 64px); color: #fff;
-  background: var(--minimad-terra);
+  background: var(--brand-background);
 }
 .brand-top { display: flex; align-items: center; flex-wrap: wrap; gap: 15px; }
 .brand-name { font-size: 25px; font-weight: 750; letter-spacing: -.4px; }
@@ -16,8 +16,8 @@
 .login-main { display: flex; flex-direction: column; justify-content: center; padding: 30px 24px; background: var(--bg); width: 100%; max-width: none; margin: 0; }
 .login-theme { display: flex; justify-content: flex-end; width: 100%; margin: 0 0 18px; }
 .login-box { width: 100%; max-width: 440px; margin: auto; padding: 36px; border: 1px solid var(--block-border); border-radius: 10px; background: var(--surface); }
-.login-eyebrow { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.login-box h1 { margin: 0; font-size: 28px; color: var(--link); }
+.login-eyebrow { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
+.login-box h1 { margin: 0; font-size: 28px; color: var(--link); text-align: center; }
 .login-subtitle { margin: 9px 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .login-box form { display: grid; gap: 16px; }
 .field { display: grid; gap: 7px; font-size: 13px; font-weight: 700; }

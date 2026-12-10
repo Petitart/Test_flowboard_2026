@@ -13,7 +13,7 @@ class ColumnSerializer(serializers.ModelSerializer):
 
 
 class TaskSerializer(serializers.ModelSerializer):
-    # Les couleurs des étiquettes sont calculées côté Angular.
+
     labels = serializers.ListField(
         child=serializers.CharField(max_length=30, trim_whitespace=True),
         allow_empty=False,
@@ -29,7 +29,7 @@ class TaskSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "position"]
 
     def validate_labels(self, labels):
-        # Retire les doublons en conservant l'ordre.
+
         return list(dict.fromkeys(labels))
 
 
@@ -62,5 +62,5 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop("password_confirmation")
-        # Django stocke un hash du mot de passe, et non le mot de passe en clair.
+
         return get_user_model().objects.create_user(**validated_data)

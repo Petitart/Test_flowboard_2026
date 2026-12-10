@@ -7,7 +7,7 @@ export interface Column {
   is_done: boolean;
 }
 
-// Données envoyées au serveur pour créer ou modifier une tâche.
+
 export interface TaskDraft {
   title: string;
   description: string;
