@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { Column, Task, TaskDraft } from './models';
+import { Column, Task, TaskDraft, UserAccount, UserRole } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -42,5 +42,17 @@ export class ApiService {
 
   deleteColumn(id: number) {
     return firstValueFrom(this.http.delete(this.url + 'columns/' + id + '/'));
+  }
+
+  getUsers() {
+    return firstValueFrom(this.http.get<UserAccount[]>(this.url + 'users/'));
+  }
+
+  createUser(user: { username: string; password: string; role: UserRole }) {
+    return firstValueFrom(this.http.post<UserAccount>(this.url + 'users/', user));
+  }
+
+  updateUserRole(id: number, role: UserRole) {
+    return firstValueFrom(this.http.patch<UserAccount>(this.url + 'users/' + id + '/', { role }));
   }
 }

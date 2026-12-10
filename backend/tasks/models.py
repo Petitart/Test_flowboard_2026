@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -6,12 +7,22 @@ def is_done_column_name(name):
 
 
 class Column(models.Model):
-    name = models.CharField(max_length=60, unique=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="kanban_columns",
+        null=True,
+        blank=True,
+    )
+    name = models.CharField(max_length=60)
     position = models.PositiveIntegerField(default=0)
     is_done = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "name"], name="unique_column_name_per_owner"),
+        ]
 
     def __str__(self):
         return self.name

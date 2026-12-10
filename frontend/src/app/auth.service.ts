@@ -1,11 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { UserAccount } from './models';
 
-export interface AuthUser {
-  id: number;
-  username: string;
-}
+export type AuthUser = UserAccount;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

@@ -7,6 +7,13 @@ export interface Column {
   is_done: boolean;
 }
 
+export type UserRole = 'admin' | 'member';
+
+export interface UserAccount {
+  id: number;
+  username: string;
+  role: UserRole;
+}
 
 export interface TaskDraft {
   title: string;

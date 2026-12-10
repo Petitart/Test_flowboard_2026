@@ -14,7 +14,32 @@
       <div><strong>FlowBoard</strong><small>Gestion des tâches</small></div>
     </div>
     <div class="header-actions">
-      <span class="signed-in">Connecté : {{ auth.user()?.username }}</span>
+      <div class="account-menu">
+        <button type="button" class="theme-button" (click)="accountMenuOpen.set(true)"
+                aria-controls="account-menu" [attr.aria-expanded]="accountMenuOpen()">
+          Mon compte
+        </button>
+        @if (accountMenuOpen()) {
+          <dialog #accountDialog id="account-menu" class="account-modal" aria-labelledby="account-title"
+                  (close)="onAccountDialogClose()" (click)="closeAccountDialogOnBackdrop($event)">
+            <div class="account-modal-content">
+              <div class="account-modal-header">
+                <h2 id="account-title">Mon compte</h2>
+                <button type="button" class="icon-button" aria-label="Fermer" (click)="closeAccountMenu()">×</button>
+              </div>
+              <strong>{{ auth.user()?.username }}</strong>
+              <p>Rôle : {{ auth.user()?.role === 'admin' ? 'Administrateur' : 'Membre' }}</p>
+              @if (auth.user()?.role === 'admin') {
+                <button type="button" class="secondary-button" (click)="closeAccountMenu(); toggleUserManager()">
+                  {{ usersOpen() ? 'Fermer la gestion' : 'Gérer les utilisateurs' }}
+                </button>
+              } @else {
+                <p>La gestion des utilisateurs est réservée aux administrateurs.</p>
+              }
+            </div>
+          </dialog>
+        }
+      </div>
       <button type="button" class="theme-button" (click)="toggleTheme()" [attr.aria-pressed]="dark()">
         {{ dark() ? '☀︎ Mode clair' : '☾ Mode sombre' }}
       </button>
@@ -32,20 +57,55 @@
       <button class="primary-button" type="button" (click)="openTask(columns()[0].id)" [disabled]="!columns().length || busy()">+ Nouvelle tâche</button>
     </section>
 
+    @if (usersOpen() && auth.user()?.role === 'admin') {
+      <section class="user-manager" aria-labelledby="user-manager-title">
+        <div class="user-manager-header">
+          <h2 id="user-manager-title">Comptes utilisateurs</h2>
+          <p>Chaque compte dispose de son propre tableau. Les administrateurs peuvent gérer les rôles.</p>
+        </div>
+        <form class="user-create-form" (ngSubmit)="createManagedUser()">
+          <label for="managed-username">Nom d’utilisateur
+            <input id="managed-username" name="managedUsername" required maxlength="150"
+                   [ngModel]="managedUsername()" (ngModelChange)="managedUsername.set($event)">
+          </label>
+          <label for="managed-password">Mot de passe provisoire
+            <input id="managed-password" name="managedPassword" type="password" required minlength="8"
+                   [ngModel]="managedPassword()" (ngModelChange)="managedPassword.set($event)">
+          </label>
+          <label for="managed-role">Rôle
+            <select id="managed-role" name="managedRole" [ngModel]="managedRole()" (ngModelChange)="managedRole.set($event)">
+              <option value="member">Membre</option>
+              <option value="admin">Administrateur</option>
+            </select>
+          </label>
+          <button class="primary-button" type="submit"
+                  [disabled]="busy() || !managedUsername().trim() || managedPassword().length < 8">Créer le compte</button>
+        </form>
+        @if (userManagerError()) { <p class="form-error" role="alert">{{ userManagerError() }}</p> }
+        <ul class="user-list">
+          @for (user of managedUsers(); track user.id) {
+            <li class="user-list-item">
+              <span>{{ user.username }}</span>
+              <div class="user-role-actions">
+                <select [ngModel]="displayedUserRole(user)" [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="setUserRoleDraft(user, $event)"
+                        [disabled]="busy() || user.id === auth.user()?.id"
+                        [attr.aria-label]="'Rôle de ' + user.username">
+                  <option value="member">Membre</option>
+                  <option value="admin">Administrateur</option>
+                </select>
+                @if (userRoleDrafts()[user.id] !== undefined) {
+                  <button type="button" class="secondary-button" (click)="saveManagedUserRole(user)"
+                          [disabled]="busy()">Enregistrer</button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
     <section class="stats" aria-label="Statistiques">
-      <div class="stat"><span>Total des tâches</span><strong>{{ tasks().length }}</strong></div>
-      <div class="stat"><span>{{ doneLabel() }}</span><strong class="good-text">{{ doneCount() }}</strong></div>
-      <div class="stat in-progress-stat">
-        <span>En cours</span>
-        <strong>{{ inProgressTasks().length }}</strong>
-        @if (inProgressTasks().length) {
-          <ul class="in-progress-list">
-            @for (task of inProgressTasks(); track task.id) { <li>{{ task.title }}</li> }
-          </ul>
-        } @else {
-          <p class="in-progress-empty">Aucune tâche en cours.</p>
-        }
-      </div>
       <div class="stat priorities">
         <span>Priorités</span>
         <div class="priority-breakdown">
@@ -54,6 +114,19 @@
           <span><b>{{ countPriority('basse') }}</b> Basse</span>
         </div>
       </div>
+      <div class="stat in-progress-stat">
+        <span>En cours</span>
+        <strong class="in-progress-count">{{ inProgressTasks().length }}</strong>
+        @if (inProgressTasks().length) {
+          <ul class="in-progress-list">
+            @for (task of inProgressTasks(); track task.id) { <li>{{ task.title }}</li> }
+          </ul>
+        } @else {
+          <p class="in-progress-empty">Aucune tâche en cours.</p>
+        }
+      </div>
+      <div class="stat done-stat"><span>{{ doneLabel() }}</span><strong class="done-count">{{ doneCount() }}</strong></div>
+      <div class="stat total-stat"><span>Total des tâches</span><strong class="total-count">{{ tasks().length }}</strong></div>
     </section>
 
     <section class="toolbar" aria-label="Recherche et filtres">
@@ -129,7 +202,7 @@
                 <div class="empty-card" aria-live="polite">{{ filterActive() ? 'Aucun résultat' : 'Aucune tâche' }}</div>
               }
             </div>
-            @if (column.position < 3 && column.name !== 'En cours' && !isNamedColumn(column, 'En attente') && !column.is_done) {
+            @if (column.position < 3 || isNamedColumn(column, 'En cours') || isNamedColumn(column, 'En attente') || isNamedColumn(column, 'Terminé') || column.is_done) {
               <button type="button" class="column-add" (click)="openTask(column.id)" [disabled]="busy()">+ Ajouter une tâche</button>
             }
           </section>

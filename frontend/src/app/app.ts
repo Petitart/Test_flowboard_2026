@@ -1,13 +1,17 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CdkDropList, CdkDropListGroup, CdkDrag, CdkDragDrop } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { Column, Task, TaskDraft } from './models';
+import { Column, Task, TaskDraft, UserAccount, UserRole } from './models';
 import { TaskCard } from './task-card';
 import { TaskForm } from './task-form';
 import { LoginPage } from './login/login.page';
+
+function normalizeSearchText(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR');
+}
 
 @Component({
   selector: 'app-root',
@@ -17,6 +21,15 @@ import { LoginPage } from './login/login.page';
 export class App implements OnInit {
   private api = inject(ApiService);
   auth = inject(AuthService);
+  private accountDialogElement: HTMLDialogElement | null = null;
+
+  @ViewChild('accountDialog')
+  set accountDialog(ref: ElementRef<HTMLDialogElement> | undefined) {
+    this.accountDialogElement = ref?.nativeElement ?? null;
+    if (this.accountDialogElement && !this.accountDialogElement.open) {
+      this.accountDialogElement.showModal();
+    }
+  }
 
   tasks = signal<Task[]>([]);
   columns = signal<Column[]>([]);
@@ -39,14 +52,22 @@ export class App implements OnInit {
   columnEditor = signal(false);
   columnId = signal<number | null>(null);
   columnName = signal('');
+  accountMenuOpen = signal(false);
+  usersOpen = signal(false);
+  managedUsers = signal<UserAccount[]>([]);
+  userRoleDrafts = signal<Record<number, UserRole>>({});
+  managedUsername = signal('');
+  managedPassword = signal('');
+  managedRole = signal<UserRole>('member');
+  userManagerError = signal('');
 
   labels = computed(() => [...new Set(this.tasks().flatMap(task => task.labels))].sort());
   filterActive = computed(() => !!(this.search().trim() || this.priority() || this.label()));
 
   visibleTasks = computed(() => {
-    const search = this.search().trim().toLowerCase();
+    const search = normalizeSearchText(this.search().trim());
     return this.tasks().filter(task => {
-      const matchesText = (task.title + ' ' + task.description).toLowerCase().includes(search);
+      const matchesText = normalizeSearchText(task.title + ' ' + task.description).includes(search);
       return matchesText &&
         (!this.priority() || task.priority === this.priority()) &&
         (!this.label() || task.labels.includes(this.label()));
@@ -139,6 +160,95 @@ export class App implements OnInit {
 
   isNamedColumn(column: Column, name: string) {
     return column.name.trim().toLocaleLowerCase('fr-FR') === name.toLocaleLowerCase('fr-FR');
+  }
+
+  async toggleUserManager() {
+    const opening = !this.usersOpen();
+    this.usersOpen.set(opening);
+    if (opening) await this.loadManagedUsers();
+  }
+
+  closeAccountMenu() {
+    if (this.accountDialogElement?.open) this.accountDialogElement.close();
+    else this.accountMenuOpen.set(false);
+  }
+
+  onAccountDialogClose() {
+    this.accountMenuOpen.set(false);
+  }
+
+  closeAccountDialogOnBackdrop(event: MouseEvent) {
+    if (event.target === this.accountDialogElement) this.closeAccountMenu();
+  }
+
+  async loadManagedUsers() {
+    this.userManagerError.set('');
+    try {
+      this.managedUsers.set(await this.api.getUsers());
+      this.userRoleDrafts.set({});
+    } catch (error) {
+      this.userManagerError.set(this.errorMessage(error));
+    }
+  }
+
+  displayedUserRole(user: UserAccount): UserRole {
+    return this.userRoleDrafts()[user.id] ?? user.role;
+  }
+
+  setUserRoleDraft(user: UserAccount, role: UserRole) {
+    this.userRoleDrafts.update(drafts => {
+      const updated = { ...drafts };
+      if (role === user.role) delete updated[user.id];
+      else updated[user.id] = role;
+      return updated;
+    });
+  }
+
+  async createManagedUser() {
+    const username = this.managedUsername().trim();
+    if (!username || this.managedPassword().length < 8 || this.busy()) return;
+
+    this.busy.set(true);
+    this.userManagerError.set('');
+    try {
+      const user = await this.api.createUser({
+        username,
+        password: this.managedPassword(),
+        role: this.managedRole(),
+      });
+      this.managedUsers.update(users => [...users, user].sort((a, b) => a.username.localeCompare(b.username)));
+      this.managedUsername.set('');
+      this.managedPassword.set('');
+      this.managedRole.set('member');
+      this.notice.set(`Le compte ${user.username} a été créé.`);
+    } catch (error) {
+      this.userManagerError.set(this.errorMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async saveManagedUserRole(user: UserAccount) {
+    const role = this.userRoleDrafts()[user.id];
+    if (!role || this.busy()) return;
+
+    this.busy.set(true);
+    this.userManagerError.set('');
+    try {
+      const updatedUser = await this.api.updateUserRole(user.id, role);
+      this.managedUsers.update(users => users.map(current => current.id === user.id ? updatedUser : current));
+      this.userRoleDrafts.update(drafts => {
+        const updated = { ...drafts };
+        delete updated[user.id];
+        return updated;
+      });
+      this.notice.set(`Le rôle de ${user.username} a été modifié.`);
+      this.usersOpen.set(false);
+    } catch (error) {
+      this.userManagerError.set(this.errorMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   clearFilters() {

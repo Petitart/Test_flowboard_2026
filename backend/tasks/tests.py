@@ -128,7 +128,8 @@ class RegistrationTests(APITestCase):
     def test_register_creates_regular_user_and_session(self):
         response = self.client.post("/api/auth/register/", self.data, format="json")
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(set(response.data), {"id", "username"})
+        self.assertEqual(set(response.data), {"id", "username", "role"})
+        self.assertEqual(response.data["role"], "member")
         user = get_user_model().objects.get(username=self.data["username"])
         self.assertTrue(user.check_password(self.data["password"]))
         self.assertNotEqual(user.password, self.data["password"])
@@ -136,6 +137,7 @@ class RegistrationTests(APITestCase):
         self.assertFalse(user.is_superuser)
         self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
         self.assertEqual(self.client.get("/api/tasks/").status_code, 200)
+        self.assertEqual(self.client.get("/api/columns/").data[0]["name"], "À faire")
         self.assertEqual(self.client.post("/api/auth/logout/").status_code, 204)
         self.assertEqual(self.client.post("/api/auth/login/", {
             "username": self.data["username"], "password": self.data["password"],
@@ -173,3 +175,84 @@ class RegistrationTests(APITestCase):
                                HTTP_ORIGIN="http://localhost:4200")
         self.assertEqual(response.status_code, 201)
         self.assertEqual(client.get("/api/auth/me/").status_code, 200)
+
+
+class UserSpaceAndRoleTests(APITestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_user(
+            username="workspace-admin",
+            password="Admin-Fiable_2026!",
+            is_staff=True,
+        )
+        self.client.force_authenticate(user=self.admin)
+
+    def test_users_have_isolated_columns_and_tasks(self):
+        first_user = get_user_model().objects.create_user(username="first-user", password="SafePass!2026")
+        first_column = Column.objects.get(owner=first_user, name="À faire")
+        task = Task.objects.create(
+            title="Privée",
+            due_date="2026-12-20",
+            column=first_column,
+        )
+        second_user = get_user_model().objects.create_user(username="second-user", password="SafePass!2026")
+        second_columns = Column.objects.filter(owner=second_user)
+
+        self.client.force_authenticate(user=second_user)
+        self.assertEqual(self.client.get("/api/tasks/").data, [])
+        self.assertEqual(
+            {column["id"] for column in self.client.get("/api/columns/").data},
+            set(second_columns.values_list("id", flat=True)),
+        )
+        self.assertNotEqual(
+            set(second_columns.values_list("id", flat=True)),
+            set(Column.objects.filter(owner=first_user).values_list("id", flat=True)),
+        )
+        self.assertEqual(self.client.get(f"/api/tasks/{task.pk}/").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/columns/{first_column.pk}/").status_code, 404)
+        response = self.client.post("/api/tasks/", {
+            "title": "Accès interdit",
+            "description": "",
+            "priority": "moyenne",
+            "due_date": "2026-12-20",
+            "labels": ["Test"],
+            "column": first_column.pk,
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        own_task = Task.objects.create(
+            title="À déplacer",
+            due_date="2026-12-20",
+            column=second_columns.get(name="À faire"),
+        )
+        response = self.client.post(
+            f"/api/tasks/{own_task.pk}/move/",
+            {"column": first_column.pk, "index": 0},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_admin_can_create_users_and_assign_roles(self):
+        response = self.client.post("/api/users/", {
+            "username": "managed-member",
+            "password": "Safe-Member_2026!",
+            "role": "member",
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["role"], "member")
+        member = get_user_model().objects.get(username="managed-member")
+        self.assertFalse(member.is_staff)
+        self.assertEqual(Column.objects.filter(owner=member).count(), 3)
+
+        response = self.client.patch(f"/api/users/{member.pk}/", {"role": "admin"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["role"], "admin")
+        member.refresh_from_db()
+        self.assertTrue(member.is_staff)
+
+    def test_members_cannot_manage_users_and_last_admin_cannot_be_demoted(self):
+        member = get_user_model().objects.create_user(username="ordinary-member", password="SafePass!2026")
+        self.client.force_authenticate(user=member)
+        self.assertEqual(self.client.get("/api/users/").status_code, 403)
+
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.patch(f"/api/users/{self.admin.pk}/", {"role": "member"}, format="json")
+        self.assertEqual(response.status_code, 400)

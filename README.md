@@ -29,6 +29,8 @@ La commande `seed_demo` est **facultative** : elle ajoute des données fictives 
 
 FlowBoard demande une connexion. Depuis la page d’accueil, cliquer sur **Créer un compte**, saisir un nom d’utilisateur, un mot de passe d’au moins 8 caractères et sa confirmation. Le compte standard est créé dans la base SQLite et connecté immédiatement. Aucun compte administrateur n’est nécessaire pour utiliser le tableau. Les comptes existants continuent de fonctionner.
 
+Chaque compte dispose de ses propres colonnes et tâches. Une inscription publique reçoit le rôle **Membre** et ne peut consulter que son tableau. Pour initialiser un administrateur, créer un compte avec `python manage.py createsuperuser` ; depuis l’application, les administrateurs peuvent ensuite créer des comptes et attribuer les rôles **Administrateur** ou **Membre**. Un administrateur conserve également son espace personnel. Les données du tableau global existant sont rattachées au compte utilisateur le plus ancien lors de la migration.
+
 **Si l’inscription ne fonctionne pas :**
 - Utiliser un nom d’utilisateur sans espace et non encore utilisé.
 - Choisir un mot de passe d’au moins 8 caractères, différent du nom d’utilisateur, non courant et non composé uniquement de chiffres. Saisir exactement le même mot de passe dans la confirmation.
