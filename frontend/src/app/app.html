@@ -202,7 +202,7 @@
          [class.column-todo]="isNamedColumn(column, 'À faire')">
 
             <div class="column-header" cdkDragHandle>
-              <div><h2>{{ column.name }}</h2><span class="count">{{ countFor(column.id) }}</span></div>
+              <div><h2 [style.color]="columnTitleColor(column)">{{ column.name }}</h2><span class="count">{{ countFor(column.id) }}</span></div>
               <div class="column-actions">
                 <button class="icon-button" type="button" (click)="openColumn(column)" aria-label="Renommer la colonne" title="Renommer" [disabled]="busy()">✎</button>
                 <button class="icon-button" type="button" (click)="deleteColumn(column)" aria-label="Supprimer la colonne" title="Supprimer la colonne vide" [disabled]="columns().length <= 3 || column.is_done || countFor(column.id) > 0 || busy()">×</button>

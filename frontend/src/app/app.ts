@@ -221,6 +221,21 @@ export class App implements OnInit, OnDestroy {
     return column.name.trim().toLocaleLowerCase('fr-FR') === name.toLocaleLowerCase('fr-FR');
   }
 
+  columnTitleColor(column: Column): string | null {
+    if (column.is_done ||
+        this.isNamedColumn(column, 'À faire') ||
+        this.isNamedColumn(column, 'En cours') ||
+        this.isNamedColumn(column, 'En attente') ||
+        this.isNamedColumn(column, 'Terminé')) {
+      return null;
+    }
+
+    const hue = Math.round((column.id * 137.508) % 360);
+    const saturation = this.dark() ? 82 : 68;
+    const lightness = this.dark() ? 72 : 42;
+    return `hsl(${hue} ${saturation}% ${lightness}%)`;
+  }
+
   clearFilters() {
     this.search.set('');
     this.priority.set('');
