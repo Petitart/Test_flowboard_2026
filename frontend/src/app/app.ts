@@ -13,6 +13,18 @@ function normalizeSearchText(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR');
 }
 
+function searchWords(value: string) {
+  return normalizeSearchText(value).match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function matchesSearchText(text: string, query: string) {
+  const queryWords = searchWords(query);
+  if (!queryWords.length) return true;
+
+  const textWords = searchWords(text);
+  return queryWords.every(queryWord => textWords.some(textWord => textWord.startsWith(queryWord)));
+}
+
 type DeleteConfirmation =
   | { kind: 'task'; task: Task }
   | { kind: 'column'; column: Column };
@@ -92,9 +104,9 @@ export class App implements OnInit, OnDestroy {
   filterActive = computed(() => !!(this.search().trim() || this.priority() || this.label()));
 
   visibleTasks = computed(() => {
-    const search = normalizeSearchText(this.search().trim());
+    const search = this.search().trim();
     return this.tasks().filter(task => {
-      const matchesText = normalizeSearchText(task.title + ' ' + task.description).includes(search);
+      const matchesText = matchesSearchText(task.title + ' ' + task.description, search);
       return matchesText &&
         (!this.priority() || task.priority === this.priority()) &&
         (!this.label() || task.labels.includes(this.label()));
