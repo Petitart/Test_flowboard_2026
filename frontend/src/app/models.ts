@@ -13,6 +13,7 @@ export interface UserAccount {
   id: number;
   username: string;
   role: UserRole;
+  is_online: boolean;
 }
 
 export interface TaskDraft {

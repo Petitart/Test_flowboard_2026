@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CdkDropList, CdkDropListGroup, CdkDrag, CdkDragDrop } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -13,21 +13,47 @@ function normalizeSearchText(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR');
 }
 
+type DeleteConfirmation =
+  | { kind: 'task'; task: Task }
+  | { kind: 'column'; column: Column };
+
 @Component({
   selector: 'app-root',
   imports: [FormsModule, CdkDropList, CdkDropListGroup, CdkDrag, TaskCard, TaskForm, LoginPage],
   templateUrl: './app.html',
 })
-export class App implements OnInit {
+export class App implements OnInit, OnDestroy {
   private api = inject(ApiService);
   auth = inject(AuthService);
   private accountDialogElement: HTMLDialogElement | null = null;
+  private usersDialogElement: HTMLDialogElement | null = null;
+  private deleteDialogElement: HTMLDialogElement | null = null;
+  private presenceTimer: number | null = null;
+  private usersRefreshTimer: number | null = null;
+  private presenceRequestInProgress = false;
+  private managedUsersRequestInProgress = false;
 
   @ViewChild('accountDialog')
   set accountDialog(ref: ElementRef<HTMLDialogElement> | undefined) {
     this.accountDialogElement = ref?.nativeElement ?? null;
     if (this.accountDialogElement && !this.accountDialogElement.open) {
       this.accountDialogElement.showModal();
+    }
+  }
+
+  @ViewChild('usersDialog')
+  set usersDialog(ref: ElementRef<HTMLDialogElement> | undefined) {
+    this.usersDialogElement = ref?.nativeElement ?? null;
+    if (this.usersDialogElement && !this.usersDialogElement.open) {
+      this.usersDialogElement.showModal();
+    }
+  }
+
+  @ViewChild('deleteDialog')
+  set deleteDialog(ref: ElementRef<HTMLDialogElement> | undefined) {
+    this.deleteDialogElement = ref?.nativeElement ?? null;
+    if (this.deleteDialogElement && !this.deleteDialogElement.open) {
+      this.deleteDialogElement.showModal();
     }
   }
 
@@ -60,6 +86,7 @@ export class App implements OnInit {
   managedPassword = signal('');
   managedRole = signal<UserRole>('member');
   userManagerError = signal('');
+  deleteConfirmation = signal<DeleteConfirmation | null>(null);
 
   labels = computed(() => [...new Set(this.tasks().flatMap(task => task.labels))].sort());
   filterActive = computed(() => !!(this.search().trim() || this.priority() || this.label()));
@@ -91,6 +118,11 @@ export class App implements OnInit {
     this.retryInitialization();
   }
 
+  ngOnDestroy() {
+    this.stopPresenceHeartbeat();
+    this.stopManagedUsersRefresh();
+  }
+
   retryInitialization() {
     this.authError.set('');
     this.authReady.set(false);
@@ -106,6 +138,7 @@ export class App implements OnInit {
     await this.auth.restoreSession();
     this.authReady.set(true);
     if (this.auth.user()) {
+      this.startPresenceHeartbeat();
       await this.refresh();
     }
   }
@@ -113,6 +146,7 @@ export class App implements OnInit {
   async onAuthenticated() {
     this.authReady.set(true);
     this.authError.set('');
+    this.startPresenceHeartbeat();
     try {
       await this.refresh();
     } catch (error) {
@@ -126,6 +160,7 @@ export class App implements OnInit {
     this.error.set('');
     try {
       await this.auth.logout();
+      this.stopPresenceHeartbeat();
       this.tasks.set([]);
       this.columns.set([]);
     } catch (error) {
@@ -164,8 +199,13 @@ export class App implements OnInit {
 
   async toggleUserManager() {
     const opening = !this.usersOpen();
-    this.usersOpen.set(opening);
-    if (opening) await this.loadManagedUsers();
+    if (opening) {
+      this.usersOpen.set(true);
+      this.startManagedUsersRefresh();
+      await this.loadManagedUsers(true);
+    } else {
+      this.closeUserManager();
+    }
   }
 
   closeAccountMenu() {
@@ -181,14 +221,74 @@ export class App implements OnInit {
     if (event.target === this.accountDialogElement) this.closeAccountMenu();
   }
 
-  async loadManagedUsers() {
+  closeUserManager() {
+    if (this.usersDialogElement?.open) this.usersDialogElement.close();
+    else {
+      this.usersOpen.set(false);
+      this.stopManagedUsersRefresh();
+    }
+  }
+
+  onUsersDialogClose() {
+    this.usersOpen.set(false);
+    this.stopManagedUsersRefresh();
+  }
+
+  closeUsersDialogOnBackdrop(event: MouseEvent) {
+    if (event.target === this.usersDialogElement) this.closeUserManager();
+  }
+
+  async loadManagedUsers(resetRoleDrafts = false) {
+    if (this.managedUsersRequestInProgress) return;
+    this.managedUsersRequestInProgress = true;
     this.userManagerError.set('');
     try {
       this.managedUsers.set(await this.api.getUsers());
-      this.userRoleDrafts.set({});
+      if (resetRoleDrafts) this.userRoleDrafts.set({});
     } catch (error) {
       this.userManagerError.set(this.errorMessage(error));
+    } finally {
+      this.managedUsersRequestInProgress = false;
     }
+  }
+
+  private startPresenceHeartbeat() {
+    if (this.presenceTimer !== null) return;
+    void this.sendPresenceHeartbeat();
+    this.presenceTimer = window.setInterval(() => {
+      void this.sendPresenceHeartbeat();
+    }, 30_000);
+  }
+
+  private stopPresenceHeartbeat() {
+    if (this.presenceTimer === null) return;
+    window.clearInterval(this.presenceTimer);
+    this.presenceTimer = null;
+  }
+
+  private async sendPresenceHeartbeat() {
+    if (this.presenceRequestInProgress || !this.auth.user()) return;
+    this.presenceRequestInProgress = true;
+    try {
+      await this.api.updatePresence();
+    } catch (error) {
+      this.error.set(this.errorMessage(error));
+    } finally {
+      this.presenceRequestInProgress = false;
+    }
+  }
+
+  private startManagedUsersRefresh() {
+    if (this.usersRefreshTimer !== null) return;
+    this.usersRefreshTimer = window.setInterval(() => {
+      if (this.usersOpen()) void this.loadManagedUsers();
+    }, 30_000);
+  }
+
+  private stopManagedUsersRefresh() {
+    if (this.usersRefreshTimer === null) return;
+    window.clearInterval(this.usersRefreshTimer);
+    this.usersRefreshTimer = null;
   }
 
   displayedUserRole(user: UserAccount): UserRole {
@@ -243,7 +343,7 @@ export class App implements OnInit {
         return updated;
       });
       this.notice.set(`Le rôle de ${user.username} a été modifié.`);
-      this.usersOpen.set(false);
+      this.closeUserManager();
     } catch (error) {
       this.userManagerError.set(this.errorMessage(error));
     } finally {
@@ -296,8 +396,31 @@ export class App implements OnInit {
   }
 
   deleteTask(task: Task) {
-    if (confirm('Supprimer définitivement « ' + task.title + ' » ?')) {
-      this.runAction(() => this.api.deleteTask(task.id), 'Tâche supprimée.');
+    this.deleteConfirmation.set({ kind: 'task', task });
+  }
+
+  closeDeleteConfirmation() {
+    if (this.deleteDialogElement?.open) this.deleteDialogElement.close();
+    else this.deleteConfirmation.set(null);
+  }
+
+  onDeleteDialogClose() {
+    this.deleteConfirmation.set(null);
+  }
+
+  closeDeleteDialogOnBackdrop(event: MouseEvent) {
+    if (event.target === this.deleteDialogElement) this.closeDeleteConfirmation();
+  }
+
+  confirmDeletion() {
+    const confirmation = this.deleteConfirmation();
+    if (!confirmation || this.busy()) return;
+
+    this.closeDeleteConfirmation();
+    if (confirmation.kind === 'task') {
+      void this.runAction(() => this.api.deleteTask(confirmation.task.id), 'Tâche supprimée.');
+    } else {
+      void this.runAction(() => this.api.deleteColumn(confirmation.column.id), 'Colonne supprimée.');
     }
   }
 
@@ -334,9 +457,7 @@ export class App implements OnInit {
   }
 
   deleteColumn(column: Column) {
-    if (confirm('Supprimer la colonne vide « ' + column.name + ' » ?')) {
-      this.runAction(() => this.api.deleteColumn(column.id), 'Colonne supprimée.');
-    }
+    this.deleteConfirmation.set({ kind: 'column', column });
   }
 
   async runAction(action: () => Promise<unknown>, message: string): Promise<boolean> {

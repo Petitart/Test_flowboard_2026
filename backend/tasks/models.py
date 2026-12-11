@@ -48,3 +48,13 @@ class Task(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class UserPresence(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="presence",
+    )
+    is_online = models.BooleanField(default=False)
+    last_seen = models.DateTimeField()

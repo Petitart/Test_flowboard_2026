@@ -70,6 +70,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .account-modal-content > p { margin: 0; color: var(--muted); font-size: 13px; }
 .account-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .account-modal-header h2 { margin: 0; font-size: 21px; }
+.user-manager-modal { width: min(760px, calc(100% - 24px)); max-height: min(86vh, 760px); overflow-y: auto; }
+.delete-confirmation-modal { width: min(440px, calc(100% - 24px)); }
+.delete-confirmation { padding: 22px; }
+.delete-confirmation h2 { margin: 0; font-size: 21px; }
+.delete-confirmation p { margin: 12px 0 0; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.delete-confirmation .dialog-actions { margin-top: 20px; }
 .brand { display: flex; align-items: center; gap: 12px; }
 .brand strong { display: block; font-size: 27px; letter-spacing: -.5px; color: white; }
 .brand small { display: block; font-size: 13px; font-weight: 600; margin-top: 2px; }
@@ -85,17 +91,25 @@ h1 { color: var(--link); font-size: 31px; letter-spacing: -.7px; line-height: 1.
 .primary-button, .secondary-button { padding: 10px 15px; border: 1px solid transparent; border-radius: 7px; font-weight: 600; font-size: 13px; white-space: nowrap; }
 .primary-button { background: var(--primary); color: var(--minimad-white); }
 .primary-button:hover:not(:disabled) { background: var(--primary-hover); }
+.primary-button.danger-button { background: var(--danger); }
+.primary-button.danger-button:hover:not(:disabled) { background: #9e0000; }
 .secondary-button { border-color: var(--border); color: var(--text); background: var(--surface); }
 .secondary-button:hover:not(:disabled) { border-color: var(--accent); }
 .stats { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
-.user-manager { margin: 0 0 20px; padding: 18px; border-radius: 9px; background: var(--surface); }
+.user-manager { margin: 0; padding: 18px; border-radius: 9px; background: var(--surface); }
 .user-manager-header h2 { margin: 0; font-size: 20px; }
 .user-manager-header p { margin: 6px 0 14px; color: var(--muted); font-size: 13px; }
+.user-manager-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .user-create-form { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
 .user-create-form label { flex: 1; min-width: 170px; color: var(--muted); font-size: 12px; font-weight: 650; }
 .user-create-form input, .user-create-form select { display: block; margin-top: 5px; }
 .user-list { list-style: none; margin: 14px 0 0; padding: 0; }
 .user-list-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.managed-user-info { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.user-presence { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.user-presence.online { color: var(--status-in-progress); }
+.user-presence.offline { color: var(--muted); }
+.user-presence-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .user-role-actions { display: flex; align-items: center; gap: 8px; }
 .user-role-actions select { width: auto; min-width: 150px; }
 .stat { border: 0px solid var(--block-border); background: var(--surface); border-radius: 9px; padding: 14px 17px; min-height: 85px; }
@@ -103,7 +117,7 @@ h1 { color: var(--link); font-size: 31px; letter-spacing: -.7px; line-height: 1.
 .stat strong { font-size: 28px; display: block; margin-top: 5px; line-height: 1.2; }
 .in-progress-stat > span, .in-progress-count { color: var(--status-in-progress); }
 .done-stat > span, .done-count { color: var(--text); }
-.total-stat > span, .total-count { color: var(--primary); }
+.total-stat > span, .total-count { color: var(--danger); }
 .in-progress-list { margin: 9px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.5; }
 .in-progress-list li { overflow-wrap: anywhere; }
 .in-progress-empty { margin: 8px 0 0; color: var(--muted); font-size: 12px; }

@@ -3,13 +3,14 @@ from django.db.models import Max
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
-from .models import Column, Task, is_done_column_name
+from .models import Column, Task, UserPresence, is_done_column_name
 from .serializers import (
     ColumnSerializer, TaskSerializer, MoveSerializer, RegisterSerializer,
     UserSummarySerializer, ManagedUserCreateSerializer, UserRoleSerializer,
@@ -85,11 +86,21 @@ def current_user(request):
     return Response(user_summary(request.user))
 
 
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def presence_heartbeat(request):
+    UserPresence.objects.update_or_create(
+        user=request.user,
+        defaults={"is_online": True, "last_seen": timezone.now()},
+    )
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 @api_view(["GET", "POST"])
 @permission_classes([IsAdminUser])
 def users_view(request):
     if request.method == "GET":
-        users = get_user_model().objects.order_by("username", "pk")
+        users = get_user_model().objects.select_related("presence").order_by("username", "pk")
         return Response(UserSummarySerializer(users, many=True).data)
 
     serializer = ManagedUserCreateSerializer(data=request.data)
@@ -114,6 +125,7 @@ def user_role_view(request, pk):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout_view(request):
+    UserPresence.objects.filter(user=request.user).update(is_online=False)
     logout(request)
     return Response(status=status.HTTP_204_NO_CONTENT)
 

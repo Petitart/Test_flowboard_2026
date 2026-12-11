@@ -48,6 +48,10 @@ export class ApiService {
     return firstValueFrom(this.http.get<UserAccount[]>(this.url + 'users/'));
   }
 
+  updatePresence() {
+    return firstValueFrom(this.http.post<void>(this.url + 'auth/presence/', {}));
+  }
+
   createUser(user: { username: string; password: string; role: UserRole }) {
     return firstValueFrom(this.http.post<UserAccount>(this.url + 'users/', user));
   }

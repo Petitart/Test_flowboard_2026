@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
-from .models import Column, Task
+from .models import Column, Task, UserPresence
 
 
 class ColumnSerializer(serializers.ModelSerializer):
@@ -65,13 +68,21 @@ class MoveSerializer(serializers.Serializer):
 
 class UserSummarySerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
+    is_online = serializers.SerializerMethodField()
 
     class Meta:
         model = get_user_model()
-        fields = ["id", "username", "role"]
+        fields = ["id", "username", "role", "is_online"]
 
     def get_role(self, user):
         return "admin" if user.is_staff else "member"
+
+    def get_is_online(self, user):
+        try:
+            presence = user.presence
+        except UserPresence.DoesNotExist:
+            return False
+        return presence.is_online and presence.last_seen >= timezone.now() - timedelta(minutes=2)
 
 
 class ManagedUserCreateSerializer(serializers.Serializer):

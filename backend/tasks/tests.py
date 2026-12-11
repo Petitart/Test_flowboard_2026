@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from rest_framework.test import APIClient, APITestCase
 from django.contrib.auth import get_user_model
-from .models import Column, Task
+from django.utils import timezone
+from .models import Column, Task, UserPresence
 
 
 class BoardTests(APITestCase):
@@ -128,7 +131,7 @@ class RegistrationTests(APITestCase):
     def test_register_creates_regular_user_and_session(self):
         response = self.client.post("/api/auth/register/", self.data, format="json")
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(set(response.data), {"id", "username", "role"})
+        self.assertEqual(set(response.data), {"id", "username", "role", "is_online"})
         self.assertEqual(response.data["role"], "member")
         user = get_user_model().objects.get(username=self.data["username"])
         self.assertTrue(user.check_password(self.data["password"]))
@@ -247,6 +250,39 @@ class UserSpaceAndRoleTests(APITestCase):
         self.assertEqual(response.data["role"], "admin")
         member.refresh_from_db()
         self.assertTrue(member.is_staff)
+
+    def test_admin_user_list_reports_live_and_stale_presence(self):
+        online_user = get_user_model().objects.create_user(username="online-user", password="SafePass!2026")
+        stale_user = get_user_model().objects.create_user(username="stale-user", password="SafePass!2026")
+        UserPresence.objects.create(user=online_user, is_online=True, last_seen=timezone.now())
+        UserPresence.objects.create(
+            user=stale_user,
+            is_online=True,
+            last_seen=timezone.now() - timedelta(minutes=3),
+        )
+
+        response = self.client.get("/api/users/")
+
+        self.assertEqual(response.status_code, 200)
+        statuses = {user["username"]: user["is_online"] for user in response.data}
+        self.assertTrue(statuses["online-user"])
+        self.assertFalse(statuses["stale-user"])
+        self.assertFalse(statuses["workspace-admin"])
+
+    def test_presence_heartbeat_and_logout_update_online_status(self):
+        user = get_user_model().objects.create_user(username="presence-user", password="SafePass!2026")
+        self.client.force_authenticate(user=user)
+
+        response = self.client.post("/api/auth/presence/")
+
+        self.assertEqual(response.status_code, 204)
+        presence = UserPresence.objects.get(user=user)
+        self.assertTrue(presence.is_online)
+        self.assertLess(timezone.now() - presence.last_seen, timedelta(seconds=5))
+
+        self.assertEqual(self.client.post("/api/auth/logout/").status_code, 204)
+        presence.refresh_from_db()
+        self.assertFalse(presence.is_online)
 
     def test_members_cannot_manage_users_and_last_admin_cannot_be_demoted(self):
         member = get_user_model().objects.create_user(username="ordinary-member", password="SafePass!2026")

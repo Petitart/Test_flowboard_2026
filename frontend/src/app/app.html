@@ -58,51 +58,63 @@
     </section>
 
     @if (usersOpen() && auth.user()?.role === 'admin') {
-      <section class="user-manager" aria-labelledby="user-manager-title">
-        <div class="user-manager-header">
-          <h2 id="user-manager-title">Comptes utilisateurs</h2>
-          <p>Chaque compte dispose de son propre tableau. Les administrateurs peuvent gérer les rôles.</p>
-        </div>
-        <form class="user-create-form" (ngSubmit)="createManagedUser()">
-          <label for="managed-username">Nom d’utilisateur
-            <input id="managed-username" name="managedUsername" required maxlength="150"
-                   [ngModel]="managedUsername()" (ngModelChange)="managedUsername.set($event)">
-          </label>
-          <label for="managed-password">Mot de passe provisoire
-            <input id="managed-password" name="managedPassword" type="password" required minlength="8"
-                   [ngModel]="managedPassword()" (ngModelChange)="managedPassword.set($event)">
-          </label>
-          <label for="managed-role">Rôle
-            <select id="managed-role" name="managedRole" [ngModel]="managedRole()" (ngModelChange)="managedRole.set($event)">
-              <option value="member">Membre</option>
-              <option value="admin">Administrateur</option>
-            </select>
-          </label>
-          <button class="primary-button" type="submit"
-                  [disabled]="busy() || !managedUsername().trim() || managedPassword().length < 8">Créer le compte</button>
-        </form>
-        @if (userManagerError()) { <p class="form-error" role="alert">{{ userManagerError() }}</p> }
-        <ul class="user-list">
-          @for (user of managedUsers(); track user.id) {
-            <li class="user-list-item">
-              <span>{{ user.username }}</span>
-              <div class="user-role-actions">
-                <select [ngModel]="displayedUserRole(user)" [ngModelOptions]="{standalone: true}"
-                        (ngModelChange)="setUserRoleDraft(user, $event)"
-                        [disabled]="busy() || user.id === auth.user()?.id"
-                        [attr.aria-label]="'Rôle de ' + user.username">
-                  <option value="member">Membre</option>
-                  <option value="admin">Administrateur</option>
-                </select>
-                @if (userRoleDrafts()[user.id] !== undefined) {
-                  <button type="button" class="secondary-button" (click)="saveManagedUserRole(user)"
-                          [disabled]="busy()">Enregistrer</button>
-                }
-              </div>
-            </li>
-          }
-        </ul>
-      </section>
+      <dialog #usersDialog id="users-dialog" class="user-manager-modal" aria-labelledby="user-manager-title"
+              (close)="onUsersDialogClose()" (click)="closeUsersDialogOnBackdrop($event)">
+        <section class="user-manager" aria-labelledby="user-manager-title">
+          <div class="user-manager-header">
+            <div class="user-manager-title">
+              <h2 id="user-manager-title">Comptes utilisateurs</h2>
+              <button type="button" class="secondary-button" (click)="closeUserManager()">Fermer</button>
+            </div>
+            <p>Chaque compte dispose de son propre tableau. Les administrateurs peuvent gérer les rôles.</p>
+          </div>
+          <form class="user-create-form" (ngSubmit)="createManagedUser()">
+            <label for="managed-username">Nom d’utilisateur
+              <input id="managed-username" name="managedUsername" required maxlength="150"
+                     [ngModel]="managedUsername()" (ngModelChange)="managedUsername.set($event)">
+            </label>
+            <label for="managed-password">Mot de passe provisoire
+              <input id="managed-password" name="managedPassword" type="password" required minlength="8"
+                     [ngModel]="managedPassword()" (ngModelChange)="managedPassword.set($event)">
+            </label>
+            <label for="managed-role">Rôle
+              <select id="managed-role" name="managedRole" [ngModel]="managedRole()" (ngModelChange)="managedRole.set($event)">
+                <option value="member">Membre</option>
+                <option value="admin">Administrateur</option>
+              </select>
+            </label>
+            <button class="primary-button" type="submit"
+                    [disabled]="busy() || !managedUsername().trim() || managedPassword().length < 8">Créer le compte</button>
+          </form>
+          @if (userManagerError()) { <p class="form-error" role="alert">{{ userManagerError() }}</p> }
+          <ul class="user-list">
+            @for (user of managedUsers(); track user.id) {
+              <li class="user-list-item">
+                <div class="managed-user-info">
+                  <span>{{ user.username }}</span>
+                  <span class="user-presence" [class.online]="user.is_online" [class.offline]="!user.is_online">
+                    <span class="user-presence-dot" aria-hidden="true"></span>
+                    {{ user.is_online ? 'En ligne' : 'Hors ligne' }}
+                  </span>
+                </div>
+                <div class="user-role-actions">
+                  <select [ngModel]="displayedUserRole(user)" [ngModelOptions]="{standalone: true}"
+                          (ngModelChange)="setUserRoleDraft(user, $event)"
+                          [disabled]="busy() || user.id === auth.user()?.id"
+                          [attr.aria-label]="'Rôle de ' + user.username">
+                    <option value="member">Membre</option>
+                    <option value="admin">Administrateur</option>
+                  </select>
+                  @if (userRoleDrafts()[user.id] !== undefined) {
+                    <button type="button" class="secondary-button" (click)="saveManagedUserRole(user)"
+                            [disabled]="busy()">Enregistrer</button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+      </dialog>
     }
 
     <section class="stats" aria-label="Statistiques">
@@ -211,6 +223,28 @@
     }
   </main>
   <footer>FlowBoard · MINIMAD Copyright 2026</footer>
+  @if (deleteConfirmation(); as deletion) {
+    <dialog #deleteDialog class="delete-confirmation-modal" aria-labelledby="delete-title"
+            aria-describedby="delete-description" (close)="onDeleteDialogClose()"
+            (click)="closeDeleteDialogOnBackdrop($event)">
+      <div class="delete-confirmation">
+        <h2 id="delete-title">Confirmer la suppression</h2>
+        <p id="delete-description">
+          Voulez-vous supprimer définitivement
+          @if (deletion.kind === 'task') {
+            la tâche « {{ deletion.task.title }} » ?
+          } @else {
+            la colonne « {{ deletion.column.name }} » ?
+          }
+          Cette action est irréversible.
+        </p>
+        <div class="dialog-actions">
+          <button type="button" class="secondary-button" (click)="closeDeleteConfirmation()" [disabled]="busy()">Annuler</button>
+          <button type="button" class="primary-button danger-button" (click)="confirmDeletion()" [disabled]="busy()">Supprimer définitivement</button>
+        </div>
+      </div>
+    </dialog>
+  }
   @if (formOpen()) {
     <app-task-form [task]="editing()" [columns]="columns()" [initialColumn]="initialColumn()" [busy]="busy()" [error]="formError()" (save)="saveTask($event)" (cancel)="formOpen.set(false)"></app-task-form>
   }

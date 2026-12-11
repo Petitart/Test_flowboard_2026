@@ -129,6 +129,7 @@ Une carte appartient à une colonne. Son champ `position` détermine sa place da
 | POST | /api/auth/login/ | Ouvrir une session (`username`, `password`) |
 | POST | /api/auth/register/ | Créer un compte standard (`username`, `password`, `password_confirmation`) et ouvrir une session |
 | GET | /api/auth/me/ | Lire l’utilisateur connecté, ou aucun utilisateur si la session est absente |
+| POST | /api/auth/presence/ | Actualiser le statut en ligne de la session connectée |
 | POST | /api/auth/logout/ | Fermer la session |
 | GET | /api/tasks/ | Lire les tâches (session requise) |
 | POST | /api/tasks/ | Créer |
@@ -163,6 +164,7 @@ Le stockage local du navigateur n'est utilisé que pour le choix du thème, jama
 - Transitions, retours visuels, animations CDK et animation légère de la modale.
 - Statistiques : total, terminées, retards, compteurs par statut et priorité.
 - Création et renommage de colonnes, suppression de colonnes vides en gardant au moins trois colonnes et une colonne terminée.
+- Les administrateurs voient le statut En ligne / Hors ligne dans la fenêtre Comptes utilisateurs ; il est actualisé toutes les 30 secondes et devient Hors ligne après deux minutes sans signal.
 - Tests automatisés du back-end.
 - Accessibilité de base : labels, focus visible, formulaire natif, boutons de réordonnancement clavier ; changement de statut accessible depuis le formulaire.
 
@@ -193,7 +195,7 @@ Front-end (depuis frontend) :
 npm run build
 ```
 
-Vérifications de cette version : 14 tests Django réussis, compilation Angular réussie. Parcours Chromium : inscription, contrôle de la confirmation et des doublons, connexion automatique, session persistante, création d’une tâche, déconnexion, reconnexion, thèmes sur les pages de connexion et d’inscription ainsi que sur le tableau, le formulaire, persistance du thème, et affichage mobile. Les textes sur fond terre cuite sont blancs et aucun logo graphique n’est affiché. Le parcours normal du tableau (création, rechargement, recherche, filtres combinés, glisser-déposer entre colonnes et dans une colonne, modification, suppression, gestion des colonnes, thème et affichage tablette/mobile) est également validé dans Chromium. La priorité haute est rouge dans les cartes et les statistiques, les boutons d’ajout des deux colonnes concernées sont absents. Aucune erreur dans la console pendant le parcours normal testé. Les refus HTTP lors d’une saisie réellement invalide ou d’un accès protégé sont attendus. La vérification de session à l’ouverture ne renvoie plus de 403. Les commandes d’installation PowerShell restent à exécuter sur ton poste.
+Vérifications de cette version : 19 tests Django réussis, compilation Angular réussie. Parcours Chromium : inscription, contrôle de la confirmation et des doublons, connexion automatique, session persistante, création d’une tâche, déconnexion, reconnexion, thèmes sur les pages de connexion et d’inscription ainsi que sur le tableau, le formulaire, persistance du thème, et affichage mobile. Les textes sur fond terre cuite sont blancs et aucun logo graphique n’est affiché. Le parcours normal du tableau (création, rechargement, recherche, filtres combinés, glisser-déposer entre colonnes et dans une colonne, modification, suppression, gestion des colonnes, thème et affichage tablette/mobile) est également validé dans Chromium. La priorité haute est rouge dans les cartes et les statistiques, les boutons d’ajout des deux colonnes concernées sont absents. Aucune erreur dans la console pendant le parcours normal testé. Les refus HTTP lors d’une saisie réellement invalide ou d’un accès protégé sont attendus. La vérification de session à l’ouverture ne renvoie plus de 403. Les commandes d’installation PowerShell restent à exécuter sur ton poste.
 
 Vérifications manuelles à répéter sur ton poste : créer une tâche, actualiser, modifier puis déplacer, filtrer, supprimer et faire un essai sur un écran mobile. Tester les cas invalides et ouvrir la console navigateur. Ne considérer comme validé que ce que tu as réellement vérifié.
 
