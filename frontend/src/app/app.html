@@ -14,38 +14,95 @@
       <div><strong>FlowBoard</strong><small>Gestion des tâches</small></div>
     </div>
     <div class="header-actions">
-      <div class="account-menu">
-        <button type="button" class="theme-button" (click)="accountMenuOpen.set(true)"
-                aria-controls="account-menu" [attr.aria-expanded]="accountMenuOpen()">
-          Mon compte
-        </button>
-        @if (accountMenuOpen()) {
-          <dialog #accountDialog id="account-menu" class="account-modal" aria-labelledby="account-title"
-                  (close)="onAccountDialogClose()" (click)="closeAccountDialogOnBackdrop($event)">
-            <div class="account-modal-content">
-              <div class="account-modal-header">
-                <h2 id="account-title">Mon compte</h2>
-                <button type="button" class="icon-button" aria-label="Fermer" (click)="closeAccountMenu()">×</button>
-              </div>
-              <strong>{{ auth.user()?.username }}</strong>
-              <p>Rôle : {{ auth.user()?.role === 'admin' ? 'Administrateur' : 'Membre' }}</p>
-              @if (auth.user()?.role === 'admin') {
-                <button type="button" class="secondary-button" (click)="closeAccountMenu(); toggleUserManager()">
-                  {{ usersOpen() ? 'Fermer la gestion' : 'Gérer les utilisateurs' }}
-                </button>
-              } @else {
-                <p>La gestion des utilisateurs est réservée aux administrateurs.</p>
-              }
-            </div>
-          </dialog>
-        }
-      </div>
+      <button type="button" class="theme-button" (click)="openAccountDialog()">Mon compte</button>
       <button type="button" class="theme-button" (click)="toggleTheme()" [attr.aria-pressed]="dark()">
-        {{ dark() ? '☀︎ Mode clair' : '☾ Mode sombre' }}
+        {{ dark() ? '☀︎ Clair' : '☾ Sombre' }}
       </button>
       <button type="button" class="theme-button" (click)="logout()" [disabled]="busy()">Déconnexion</button>
     </div>
   </header>
+
+  <dialog #accountDialog class="account-modal" aria-labelledby="account-title" (click)="closeAccountDialogOnBackdrop($event)">
+    <section class="account-modal-content">
+      <div class="account-modal-header">
+        <h2 id="account-title">Mon compte</h2>
+        <button type="button" class="icon-button" aria-label="Fermer" (click)="closeAccountDialog()">×</button>
+      </div>
+      <dl class="account-details">
+        <div>
+          <dt>Nom d’utilisateur</dt>
+          <dd>{{ auth.user()?.username }}</dd>
+        </div>
+        <div>
+          <dt>Rôle</dt>
+          <dd>{{ auth.user()?.role === 'admin' ? 'Administrateur' : 'Membre' }}</dd>
+        </div>
+      </dl>
+      <form class="account-create-form" (ngSubmit)="createManagedUser()">
+        <h3>Créer un compte</h3>
+        @if (auth.user()?.role !== 'admin') {
+          <p class="account-permission-message" role="note">La création de comptes est réservée aux administrateurs.</p>
+        }
+        <fieldset class="account-create-fields" [disabled]="busy() || auth.user()?.role !== 'admin'">
+          <label for="new-username">Nom d’utilisateur</label>
+          <input id="new-username" name="newUsername" required maxlength="150"
+                 [ngModel]="newUsername()" (ngModelChange)="newUsername.set($event)">
+          <label for="new-password">Mot de passe provisoire</label>
+          <input id="new-password" name="newPassword" type="password" required minlength="8" maxlength="128"
+                 [ngModel]="newPassword()" (ngModelChange)="newPassword.set($event)">
+          <label for="new-user-role">Rôle</label>
+          <select id="new-user-role" name="newUserRole" [ngModel]="newUserRole()"
+                  (ngModelChange)="setNewUserRole($event)">
+            <option value="member">Membre</option>
+            <option value="admin">Administrateur</option>
+          </select>
+          <button type="submit" class="primary-button" [disabled]="busy() || usersLoading() || !newUsername().trim() || newPassword().length < 8">
+            {{ busy() ? 'Enregistrement…' : 'Créer le compte' }}
+          </button>
+        </fieldset>
+        @if (accountError()) { <p class="form-error" role="alert">{{ accountError() }}</p> }
+        @if (accountNotice()) { <p class="account-success" role="status">{{ accountNotice() }}</p> }
+      </form>
+      @if (auth.user()?.role === 'admin') {
+        <section class="account-users" aria-label="Gestion des utilisateurs">
+          <h3>Gérer les utilisateurs</h3>
+          @if (usersLoading()) {
+            <p class="account-permission-message" role="status">Chargement des utilisateurs…</p>
+          } @else if (usersError()) {
+            <p class="form-error" role="alert">{{ usersError() }}</p>
+            <button type="button" class="secondary-button" (click)="loadManagedUsers()" [disabled]="usersLoading()">Réessayer</button>
+          } @else if (!managedUsers().length) {
+            <p class="account-permission-message">Aucun utilisateur.</p>
+          } @else {
+            <ul class="account-user-list">
+              @for (user of managedUsers(); track user.id) {
+                <li class="account-user">
+                  <div class="account-user-info">
+                    <strong>{{ user.username }}</strong>
+                    <span class="user-presence" [class.online]="user.is_online" [class.offline]="!user.is_online">
+                      <span class="user-presence-dot" aria-hidden="true"></span>
+                      {{ user.is_online ? 'En ligne' : 'Hors ligne' }}
+                    </span>
+                  </div>
+                  <div class="account-user-role">
+                    <select [ngModel]="roleDraftFor(user)" [ngModelOptions]="{standalone: true}"
+                            (ngModelChange)="setUserRoleDraft(user, $event)"
+                            [disabled]="busy() || user.id === auth.user()?.id"
+                            [attr.aria-label]="'Rôle de ' + user.username">
+                      <option value="member">Membre</option>
+                      <option value="admin">Administrateur</option>
+                    </select>
+                    <button type="button" class="secondary-button" (click)="saveManagedUserRole(user)"
+                            [disabled]="busy() || !hasRoleChanged(user)">Enregistrer</button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    </section>
+  </dialog>
 
   <main>
     <section class="intro">
@@ -56,66 +113,6 @@
       </div>
       <button class="primary-button" type="button" (click)="openTask(columns()[0].id)" [disabled]="!columns().length || busy()">+ Nouvelle tâche</button>
     </section>
-
-    @if (usersOpen() && auth.user()?.role === 'admin') {
-      <dialog #usersDialog id="users-dialog" class="user-manager-modal" aria-labelledby="user-manager-title"
-              (close)="onUsersDialogClose()" (click)="closeUsersDialogOnBackdrop($event)">
-        <section class="user-manager" aria-labelledby="user-manager-title">
-          <div class="user-manager-header">
-            <div class="user-manager-title">
-              <h2 id="user-manager-title">Comptes utilisateurs</h2>
-              <button type="button" class="secondary-button" (click)="closeUserManager()">Fermer</button>
-            </div>
-            <p>Chaque compte dispose de son propre tableau. Les administrateurs peuvent gérer les rôles.</p>
-          </div>
-          <form class="user-create-form" (ngSubmit)="createManagedUser()">
-            <label for="managed-username">Nom d’utilisateur
-              <input id="managed-username" name="managedUsername" required maxlength="150"
-                     [ngModel]="managedUsername()" (ngModelChange)="managedUsername.set($event)">
-            </label>
-            <label for="managed-password">Mot de passe provisoire
-              <input id="managed-password" name="managedPassword" type="password" required minlength="8"
-                     [ngModel]="managedPassword()" (ngModelChange)="managedPassword.set($event)">
-            </label>
-            <label for="managed-role">Rôle
-              <select id="managed-role" name="managedRole" [ngModel]="managedRole()" (ngModelChange)="managedRole.set($event)">
-                <option value="member">Membre</option>
-                <option value="admin">Administrateur</option>
-              </select>
-            </label>
-            <button class="primary-button" type="submit"
-                    [disabled]="busy() || !managedUsername().trim() || managedPassword().length < 8">Créer le compte</button>
-          </form>
-          @if (userManagerError()) { <p class="form-error" role="alert">{{ userManagerError() }}</p> }
-          <ul class="user-list">
-            @for (user of managedUsers(); track user.id) {
-              <li class="user-list-item">
-                <div class="managed-user-info">
-                  <span>{{ user.username }}</span>
-                  <span class="user-presence" [class.online]="user.is_online" [class.offline]="!user.is_online">
-                    <span class="user-presence-dot" aria-hidden="true"></span>
-                    {{ user.is_online ? 'En ligne' : 'Hors ligne' }}
-                  </span>
-                </div>
-                <div class="user-role-actions">
-                  <select [ngModel]="displayedUserRole(user)" [ngModelOptions]="{standalone: true}"
-                          (ngModelChange)="setUserRoleDraft(user, $event)"
-                          [disabled]="busy() || user.id === auth.user()?.id"
-                          [attr.aria-label]="'Rôle de ' + user.username">
-                    <option value="member">Membre</option>
-                    <option value="admin">Administrateur</option>
-                  </select>
-                  @if (userRoleDrafts()[user.id] !== undefined) {
-                    <button type="button" class="secondary-button" (click)="saveManagedUserRole(user)"
-                            [disabled]="busy()">Enregistrer</button>
-                  }
-                </div>
-              </li>
-            }
-          </ul>
-        </section>
-      </dialog>
-    }
 
     <section class="stats" aria-label="Statistiques">
       <div class="stat priorities">
@@ -144,7 +141,7 @@
     <section class="toolbar" aria-label="Recherche et filtres">
       <div class="search-field">
         <label for="search">Rechercher</label>
-        <input id="search" type="search" placeholder="Début d’un mot du titre ou de la description" [ngModel]="search()" (ngModelChange)="search.set($event)">
+        <input id="search" type="search" placeholder="Titre ou description" [ngModel]="search()" (ngModelChange)="search.set($event)">
       </div>
       <div>
         <label for="filter-priority">Priorité</label>
@@ -194,13 +191,17 @@
     @if (loading()) {
       <p role="status" class="board-empty">Chargement du tableau…</p>
     } @else {
-      <section class="board" cdkDropListGroup aria-label="Tableau Kanban">
+      <section class="board" cdkDropListGroup cdkDropList cdkDropListOrientation="horizontal" (cdkDropListDropped)="dropColumn($event)" aria-label="Tableau Kanban">
         @for (column of columns(); track column.id) {
-          <section class="column" [class.done-column]="column.is_done"
-                   [class.column-in-progress]="isNamedColumn(column, 'En cours')"
-                   [class.column-waiting]="isNamedColumn(column, 'En attente')"
-                   [class.column-todo]="isNamedColumn(column, 'À faire')">
-            <div class="column-header">
+          <section class="column" 
+         cdkDrag 
+         [cdkDragDisabled]="busy()"
+         [class.done-column]="column.is_done"
+         [class.column-in-progress]="isNamedColumn(column, 'En cours')"
+         [class.column-waiting]="isNamedColumn(column, 'En attente')"
+         [class.column-todo]="isNamedColumn(column, 'À faire')">
+
+            <div class="column-header" cdkDragHandle>
               <div><h2>{{ column.name }}</h2><span class="count">{{ countFor(column.id) }}</span></div>
               <div class="column-actions">
                 <button class="icon-button" type="button" (click)="openColumn(column)" aria-label="Renommer la colonne" title="Renommer" [disabled]="busy()">✎</button>
@@ -214,9 +215,7 @@
                 <div class="empty-card" aria-live="polite">{{ filterActive() ? 'Aucun résultat' : 'Aucune tâche' }}</div>
               }
             </div>
-            @if (column.position < 3 || isNamedColumn(column, 'En cours') || isNamedColumn(column, 'En attente') || isNamedColumn(column, 'Terminé') || column.is_done) {
-              <button type="button" class="column-add" (click)="openTask(column.id)" [disabled]="busy()">+ Ajouter une tâche</button>
-            }
+            <button type="button" class="column-add" (click)="openTask(column.id)" [disabled]="busy()">+ Ajouter une tâche</button>
           </section>
         }
       </section>

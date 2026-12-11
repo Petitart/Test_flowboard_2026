@@ -43,20 +43,19 @@ export class ApiService {
   deleteColumn(id: number) {
     return firstValueFrom(this.http.delete(this.url + 'columns/' + id + '/'));
   }
-
-  getUsers() {
-    return firstValueFrom(this.http.get<UserAccount[]>(this.url + 'users/'));
+    moveColumn(id: number, index: number) {
+    return firstValueFrom(this.http.post(this.url + 'columns/' + id + '/move/', { index }));
   }
 
-  updatePresence() {
-    return firstValueFrom(this.http.post<void>(this.url + 'auth/presence/', {}));
-  }
+    createUser(username: string, password: string, role: UserRole) {
+      return firstValueFrom(this.http.post<UserAccount>(this.url + 'users/', { username, password, role }));
+    }
 
-  createUser(user: { username: string; password: string; role: UserRole }) {
-    return firstValueFrom(this.http.post<UserAccount>(this.url + 'users/', user));
-  }
+    getUsers() {
+      return firstValueFrom(this.http.get<UserAccount[]>(this.url + 'users/'));
+    }
 
-  updateUserRole(id: number, role: UserRole) {
-    return firstValueFrom(this.http.patch<UserAccount>(this.url + 'users/' + id + '/', { role }));
-  }
+    updateUserRole(id: number, role: UserRole) {
+      return firstValueFrom(this.http.patch<UserAccount>(this.url + 'users/' + id + '/', { role }));
+    }
 }
