@@ -1,6 +1,6 @@
-import { Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CdkDropList, CdkDropListGroup, CdkDrag, CdkDragDrop, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
+import { CdkDropList, CdkDrag, CdkDragDrop, CdkDragHandle } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
@@ -15,13 +15,63 @@ type DeleteConfirmation =
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, CdkDropList, CdkDropListGroup, CdkDrag, TaskCard, TaskForm, LoginPage],
+  imports: [FormsModule, CdkDropList, CdkDrag, CdkDragHandle, TaskCard, TaskForm, LoginPage],
   templateUrl: './app.html',
 })
-export class App implements OnInit {
+export class App implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private deleteDialogElement: HTMLDialogElement | null = null;
   auth = inject(AuthService);
+  private presenceTimer: ReturnType<typeof setInterval> | null = null;
+  private presencePending = false;
+  private usersPollPending = false;
+  columnListIds = computed(() => this.columns().map(column => 'cards-' + column.id));
+  readonly acceptsColumn = (drag: CdkDrag) => drag.data?.kind === 'column';
+  readonly acceptsTask = (drag: CdkDrag) => drag.data?.kind !== 'column';
+
+  ngOnDestroy() {
+    this.stopPresence();
+  }
+
+  private startPresence() {
+    this.stopPresence();
+    void this.refreshPresence();
+    this.presenceTimer = setInterval(() => void this.refreshPresence(), 30000);
+  }
+
+  private stopPresence() {
+    if (this.presenceTimer !== null) clearInterval(this.presenceTimer);
+    this.presenceTimer = null;
+  }
+
+  private async refreshPresence() {
+    const user = this.auth.user();
+    if (!user || this.presencePending) return;
+    this.presencePending = true;
+    try {
+      await this.api.updatePresence();
+      if (this.auth.user()?.id === user.id && user.role === 'admin' &&
+          this.accountDialog?.nativeElement.open && !this.usersLoading() &&
+          !this.busy() && !this.usersPollPending) {
+        this.usersPollPending = true;
+        try {
+          const users = await this.api.getUsers();
+          if (this.auth.user()?.id === user.id && !this.busy() && !this.usersLoading()) {
+            this.managedUsers.update(current => current.map(item => {
+              const latest = users.find(value => value.id === item.id);
+              return latest ? { ...item, is_online: latest.is_online } : item;
+            }));
+          }
+        } finally {
+          this.usersPollPending = false;
+        }
+      }
+    } catch {
+      // A temporary network failure must not interrupt the board.
+    } finally {
+      this.presencePending = false;
+    }
+  }
 
   @ViewChild('deleteDialog')
   set deleteDialog(ref: ElementRef<HTMLDialogElement> | undefined) {
@@ -110,6 +160,7 @@ export class App implements OnInit {
     await this.auth.restoreSession();
     this.authReady.set(true);
     if (this.auth.user()) {
+      this.startPresence();
       await this.refresh();
     }
   }
@@ -117,6 +168,7 @@ export class App implements OnInit {
   async onAuthenticated() {
     this.authReady.set(true);
     this.authError.set('');
+    this.startPresence();
     try {
       await this.refresh();
     } catch (error) {
@@ -130,6 +182,9 @@ export class App implements OnInit {
     this.error.set('');
     try {
       await this.auth.logout();
+      this.stopPresence();
+      this.managedUsers.set([]);
+      this.userRoleDrafts.set({});
       this.tasks.set([]);
       this.columns.set([]);
     } catch (error) {
@@ -348,7 +403,7 @@ export class App implements OnInit {
   }
 
   drop(event: CdkDragDrop<Task[]>, column: Column) {
-    if (this.filterActive() || !event.isPointerOverContainer) return;
+    if (this.busy() || this.filterActive() || !event.isPointerOverContainer || !this.acceptsTask(event.item)) return;
     if (event.previousContainer === event.container && event.previousIndex === event.currentIndex) return;
     const task: Task = event.item.data;
     this.runAction(() => this.api.moveTask(task.id, column.id, event.currentIndex), 'Ordre enregistré.');
@@ -367,20 +422,14 @@ export class App implements OnInit {
     this.columnName.set(column?.name ?? '');
     this.columnEditor.set(true);
   }
-    async dropColumn(event: CdkDragDrop<Column[]>) {
-      if (event.previousIndex === event.currentIndex) return;
-
-      const updatedColumns = [...this.columns()];
-      const movedColumn = updatedColumns[event.previousIndex];
-      moveItemInArray(updatedColumns, event.previousIndex, event.currentIndex);
-      this.columns.set(updatedColumns);
-
-      try {
-      await this.api.moveColumn(movedColumn.id, event.currentIndex);
-      } catch (err) {
-      console.error('Erreur lors du déplacement de la colonne', err);
+  dropColumn(event: CdkDragDrop<Column[]>) {
+    if (this.busy() || !event.isPointerOverContainer ||
+        event.previousContainer !== event.container ||
+        event.previousIndex === event.currentIndex) return;
+    const column = this.columns()[event.previousIndex];
+    if (!column || event.item.data?.kind !== 'column') return;
+    void this.runAction(() => this.api.moveColumn(column.id, event.currentIndex), 'Ordre des colonnes enregistré.');
   }
-}
 
   async saveColumn() {
     const name = this.columnName().trim();

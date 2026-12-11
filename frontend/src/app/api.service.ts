@@ -43,7 +43,11 @@ export class ApiService {
   deleteColumn(id: number) {
     return firstValueFrom(this.http.delete(this.url + 'columns/' + id + '/'));
   }
-    moveColumn(id: number, index: number) {
+  updatePresence() {
+    return firstValueFrom(this.http.post<void>(this.url + 'auth/presence/', {}));
+  }
+
+  moveColumn(id: number, index: number) {
     return firstValueFrom(this.http.post(this.url + 'columns/' + id + '/move/', { index }));
   }
 

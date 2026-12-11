@@ -191,10 +191,10 @@
     @if (loading()) {
       <p role="status" class="board-empty">Chargement du tableau…</p>
     } @else {
-      <section class="board" cdkDropListGroup cdkDropList cdkDropListOrientation="horizontal" (cdkDropListDropped)="dropColumn($event)" aria-label="Tableau Kanban">
+      <section class="board" cdkDropList [cdkDropListData]="columns()" [cdkDropListEnterPredicate]="acceptsColumn" cdkDropListOrientation="horizontal" (cdkDropListDropped)="dropColumn($event)" aria-label="Tableau Kanban">
         @for (column of columns(); track column.id) {
           <section class="column" 
-         cdkDrag 
+         cdkDrag [cdkDragData]="{kind: 'column', id: column.id}"
          [cdkDragDisabled]="busy()"
          [class.done-column]="column.is_done"
          [class.column-in-progress]="isNamedColumn(column, 'En cours')"
@@ -208,7 +208,7 @@
                 <button class="icon-button" type="button" (click)="deleteColumn(column)" aria-label="Supprimer la colonne" title="Supprimer la colonne vide" [disabled]="columns().length <= 3 || column.is_done || countFor(column.id) > 0 || busy()">×</button>
               </div>
             </div>
-            <div class="cards" cdkDropList [cdkDropListData]="tasksFor(column.id)" [cdkDropListDisabled]="filterActive() || busy()" (cdkDropListDropped)="drop($event, column)">
+            <div class="cards" cdkDropList [id]="'cards-' + column.id" [cdkDropListConnectedTo]="columnListIds()" [cdkDropListEnterPredicate]="acceptsTask" [cdkDropListData]="tasksFor(column.id)" [cdkDropListDisabled]="filterActive() || busy()" (cdkDropListDropped)="drop($event, column)">
               @for (task of tasksFor(column.id); track task.id; let first = $first; let last = $last) {
                 <app-task-card cdkDrag [cdkDragData]="task" [cdkDragDisabled]="filterActive() || busy()" [task]="task" [done]="column.is_done" [busy]="busy()" [canUp]="!first && !filterActive()" [canDown]="!last && !filterActive()" (edit)="openTask(column.id, $event)" (remove)="deleteTask($event)" (reorder)="moveBy(task, $event)"></app-task-card>
               } @empty {

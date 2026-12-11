@@ -111,6 +111,25 @@ class BoardTests(APITestCase):
         self.assertEqual(result.status_code, 400)
         self.assertEqual(Task.objects.get(pk=task_id).column, self.todo)
 
+    def test_move_column_and_persist_order(self):
+        response = self.client.post(
+            f"/api/columns/{self.doing.id}/move/", {"index": 0}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        rows = self.client.get("/api/columns/").data
+        self.assertEqual([row["name"] for row in rows], ["En cours", "À faire", "Terminé"])
+        self.assertEqual([row["position"] for row in rows], [0, 1, 2])
+
+    def test_move_column_rejects_invalid_index_and_other_owner(self):
+        url = f"/api/columns/{self.doing.id}/move/"
+        for index in [-1, 99, "incorrect", None]:
+            self.assertEqual(self.client.post(url, {"index": index}, format="json").status_code, 400)
+        other = get_user_model().objects.create_user(username="other-move-user", password="test-password")
+        column = Column.objects.filter(owner=other).first()
+        response = self.client.post(f"/api/columns/{column.pk}/move/", {"index": 0}, format="json")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.get("/api/columns/").data[0]["id"], self.todo.id)
+
     def test_column_crud(self):
         response = self.client.post("/api/columns/", {"name": "À vérifier"}, format="json")
         self.assertEqual(response.status_code, 201)

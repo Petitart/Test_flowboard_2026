@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect
-from rest_framework import status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
@@ -160,6 +160,21 @@ class ColumnViewSet(viewsets.ModelViewSet):
         if is_done:
             Column.objects.filter(owner=self.request.user, is_done=True).exclude(pk=serializer.instance.pk).update(is_done=False)
         serializer.save(is_done=is_done)
+
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def move(self, request, pk=None):
+        column = self.get_object()
+        validator = serializers.IntegerField(min_value=0)
+        index = validator.run_validation(request.data.get("index"))
+        columns = list(self.get_queryset().exclude(pk=column.pk))
+        if index > len(columns):
+            return Response({"detail": "Position invalide."}, status=400)
+        columns.insert(index, column)
+        for position, item in enumerate(columns):
+            item.position = position
+        Column.objects.bulk_update(columns, ["position"])
+        return Response(self.get_serializer(column).data)
 
     def destroy(self, request, *args, **kwargs):
         column = self.get_object()
