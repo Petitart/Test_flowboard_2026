@@ -66,3 +66,37 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }
+# Configuration de production Coolify
+if os.environ.get("FLOWBOARD_PRODUCTION") == "1":
+    DEBUG = False
+    SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+
+    ALLOWED_HOSTS = [
+        h.strip() for h in
+        os.environ["DJANGO_ALLOWED_HOSTS"].split(",")
+        if h.strip()
+    ]
+
+    CSRF_TRUSTED_ORIGINS = [
+        h.strip() for h in
+        os.environ["DJANGO_CSRF_TRUSTED_ORIGINS"].split(",")
+        if h.strip()
+    ]
+
+    DATABASES["default"]["NAME"] = Path(
+        os.environ.get("SQLITE_PATH", "/data/db.sqlite3")
+    )
+
+    SECURE_PROXY_SSL_HEADER = (
+        "HTTP_X_FORWARDED_PROTO", "https"
+    )
+
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+    STATIC_URL = "/static/"
+    STATIC_ROOT = BASE_DIR / "staticfiles"
+
+    MIDDLEWARE.insert(
+        1, "whitenoise.middleware.WhiteNoiseMiddleware"
+    )
