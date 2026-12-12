@@ -1,0 +1,76 @@
+<div class="login">
+  <aside class="login-brand">
+    <div class="brand-top">
+      <span class="brand-name">FlowBoard</span>
+    </div>
+    <div class="brand-body">
+      <p class="brand-kicker">MINIMAD · Espace de travail</p>
+      <h2 class="brand-claim">Gestionnaire de tâches visuel.</h2>
+      <p class="brand-signature">Planifier · Collaborer · Avancer</p>
+    </div>
+    <p class="brand-foot">Un espace de travail collaboratif.</p>
+  </aside>
+
+  <main class="login-main">
+    <div class="login-theme">
+      <button type="button" class="secondary-button" (click)="themeChange.emit()" [attr.aria-pressed]="dark()">
+        {{ dark() ? '☀︎ Mode clair' : '☾ Mode sombre' }}
+      </button>
+    </div>
+    <section class="login-box" aria-labelledby="login-title">
+      <p class="login-eyebrow">MINIMAD · Gestion des tâches</p>
+      <h1 id="login-title">{{ registration() ? 'Créer un compte' : 'Connexion' }}</h1>
+      <p class="login-subtitle">
+        {{ registration() ? 'Inscrivez-vous pour rejoindre le tableau FlowBoard.' : 'Connectez-vous pour accéder à votre tableau FlowBoard.' }}
+      </p>
+
+      <form (ngSubmit)="submit()" novalidate>
+        <label class="field" for="username">Nom d’utilisateur
+          <input id="username" class="input" name="username" [(ngModel)]="username"
+                 autocomplete="username" autocapitalize="none" spellcheck="false"
+                 maxlength="150" required [attr.aria-invalid]="!!error()" />
+          @if (registration()) { <small>Choisissez un identifiant sans espace, par exemple rojo2026.</small> }
+        </label>
+
+        <label class="field" for="password">Mot de passe
+          <span class="password-wrap">
+            <input id="password" class="input" name="password" [(ngModel)]="password"
+                   [type]="showPassword() ? 'text' : 'password'"
+                   [attr.autocomplete]="registration() ? 'new-password' : 'current-password'"
+                   required [attr.aria-invalid]="!!error()"
+                   [attr.aria-describedby]="registration() ? 'password-help' : null" />
+            <button type="button" class="reveal" (click)="showPassword.set(!showPassword())"
+                    [attr.aria-label]="showPassword() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+                    [attr.aria-pressed]="showPassword()">{{ showPassword() ? 'Masquer' : 'Afficher' }}</button>
+          </span>
+          @if (registration()) {
+            <small id="password-help">8 caractères minimum. Évitez les mots de passe courants, uniquement numériques ou trop proches de votre identifiant.</small>
+          }
+        </label>
+
+        @if (registration()) {
+          <label class="field" for="password-confirmation">Confirmer le mot de passe
+            <input id="password-confirmation" class="input" name="passwordConfirmation"
+                   [(ngModel)]="passwordConfirmation" [type]="showPassword() ? 'text' : 'password'"
+                   autocomplete="new-password" required [attr.aria-invalid]="!!error()" />
+          </label>
+        }
+
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+
+        <button type="submit" class="login-submit" [disabled]="busy()" [attr.aria-busy]="busy()">
+          {{ busy() ? (registration() ? 'Création du compte…' : 'Connexion…') : (registration() ? 'Créer mon compte' : 'Se connecter') }}
+        </button>
+      </form>
+
+      <div class="login-switch">
+        <span>{{ registration() ? 'Vous avez déjà un compte ?' : 'Pas encore de compte ?' }}</span>
+        <button type="button" class="switch-button" (click)="switchMode()" [disabled]="busy()">
+          {{ registration() ? 'Se connecter' : 'Créer un compte' }}
+        </button>
+      </div>
+      <p class="login-security">Session gérée par Django</p>
+    </section>
+    <p class="login-foot">FlowBoard · MINIMAD Copyright 2026</p>
+  </main>
+</div>

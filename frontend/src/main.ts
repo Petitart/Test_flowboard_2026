@@ -1,0 +1,12 @@
+import { bootstrapApplication } from '@angular/platform-browser';
+import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
+import { App } from './app/app';
+
+bootstrapApplication(App, {
+  providers: [
+    provideHttpClient(withXsrfConfiguration({
+      cookieName: 'csrftoken',
+      headerName: 'X-CSRFToken',
+    })),
+  ],
+}).catch(error => console.error(error));

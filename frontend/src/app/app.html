@@ -1,0 +1,218 @@
+@if (!authReady()) {
+  <main class="auth-status" role="status">Vérification de la session…</main>
+} @else if (authError()) {
+  <main class="auth-status" role="alert">
+    <p>{{ authError() }}</p>
+    <button class="primary-button" type="button" (click)="retryInitialization()">Réessayer</button>
+  </main>
+} @else if (!auth.user()) {
+  <app-login-page [dark]="dark()" (themeChange)="toggleTheme()" (authenticated)="onAuthenticated()" />
+} @else {
+<div class="page" [class.dark]="dark()">
+  <header class="header">
+    <div class="brand">
+      <div><strong>FlowBoard</strong><small>Gestion des tâches</small></div>
+    </div>
+    <div class="header-actions">
+      <div class="account-menu">
+        <button type="button" class="theme-button" (click)="accountMenuOpen.set(true)"
+                aria-controls="account-menu" [attr.aria-expanded]="accountMenuOpen()">
+          Mon compte
+        </button>
+        @if (accountMenuOpen()) {
+          <dialog #accountDialog id="account-menu" class="account-modal" aria-labelledby="account-title"
+                  (close)="onAccountDialogClose()" (click)="closeAccountDialogOnBackdrop($event)">
+            <div class="account-modal-content">
+              <div class="account-modal-header">
+                <h2 id="account-title">Mon compte</h2>
+                <button type="button" class="icon-button" aria-label="Fermer" (click)="closeAccountMenu()">×</button>
+              </div>
+              <strong>{{ auth.user()?.username }}</strong>
+              <p>Rôle : {{ auth.user()?.role === 'admin' ? 'Administrateur' : 'Membre' }}</p>
+              @if (auth.user()?.role === 'admin') {
+                <button type="button" class="secondary-button" (click)="closeAccountMenu(); toggleUserManager()">
+                  {{ usersOpen() ? 'Fermer la gestion' : 'Gérer les utilisateurs' }}
+                </button>
+              } @else {
+                <p>La gestion des utilisateurs est réservée aux administrateurs.</p>
+              }
+            </div>
+          </dialog>
+        }
+      </div>
+      <button type="button" class="theme-button" (click)="toggleTheme()" [attr.aria-pressed]="dark()">
+        {{ dark() ? '☀︎ Mode clair' : '☾ Mode sombre' }}
+      </button>
+      <button type="button" class="theme-button" (click)="logout()" [disabled]="busy()">Déconnexion</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div>
+        <p class="small-caption">ESPACE DE TRAVAIL</p>
+        <h1>Dashboard des tâches</h1>
+        <p>Vos tâches sous forme de cartes dans chaque colonne.</p>
+      </div>
+      <button class="primary-button" type="button" (click)="openTask(columns()[0].id)" [disabled]="!columns().length || busy()">+ Nouvelle tâche</button>
+    </section>
+
+    @if (usersOpen() && auth.user()?.role === 'admin') {
+      <section class="user-manager" aria-labelledby="user-manager-title">
+        <div class="user-manager-header">
+          <h2 id="user-manager-title">Comptes utilisateurs</h2>
+          <p>Chaque compte dispose de son propre tableau. Les administrateurs peuvent gérer les rôles.</p>
+        </div>
+        <form class="user-create-form" (ngSubmit)="createManagedUser()">
+          <label for="managed-username">Nom d’utilisateur
+            <input id="managed-username" name="managedUsername" required maxlength="150"
+                   [ngModel]="managedUsername()" (ngModelChange)="managedUsername.set($event)">
+          </label>
+          <label for="managed-password">Mot de passe provisoire
+            <input id="managed-password" name="managedPassword" type="password" required minlength="8"
+                   [ngModel]="managedPassword()" (ngModelChange)="managedPassword.set($event)">
+          </label>
+          <label for="managed-role">Rôle
+            <select id="managed-role" name="managedRole" [ngModel]="managedRole()" (ngModelChange)="managedRole.set($event)">
+              <option value="member">Membre</option>
+              <option value="admin">Administrateur</option>
+            </select>
+          </label>
+          <button class="primary-button" type="submit"
+                  [disabled]="busy() || !managedUsername().trim() || managedPassword().length < 8">Créer le compte</button>
+        </form>
+        @if (userManagerError()) { <p class="form-error" role="alert">{{ userManagerError() }}</p> }
+        <ul class="user-list">
+          @for (user of managedUsers(); track user.id) {
+            <li class="user-list-item">
+              <span>{{ user.username }}</span>
+              <div class="user-role-actions">
+                <select [ngModel]="displayedUserRole(user)" [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="setUserRoleDraft(user, $event)"
+                        [disabled]="busy() || user.id === auth.user()?.id"
+                        [attr.aria-label]="'Rôle de ' + user.username">
+                  <option value="member">Membre</option>
+                  <option value="admin">Administrateur</option>
+                </select>
+                @if (userRoleDrafts()[user.id] !== undefined) {
+                  <button type="button" class="secondary-button" (click)="saveManagedUserRole(user)"
+                          [disabled]="busy()">Enregistrer</button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section class="stats" aria-label="Statistiques">
+      <div class="stat priorities">
+        <span>Priorités</span>
+        <div class="priority-breakdown">
+          <span><b>{{ countPriority('haute') }}</b> Haute</span>
+          <span><b>{{ countPriority('moyenne') }}</b> Moy.</span>
+          <span><b>{{ countPriority('basse') }}</b> Basse</span>
+        </div>
+      </div>
+      <div class="stat in-progress-stat">
+        <span>En cours</span>
+        <strong class="in-progress-count">{{ inProgressTasks().length }}</strong>
+        @if (inProgressTasks().length) {
+          <ul class="in-progress-list">
+            @for (task of inProgressTasks(); track task.id) { <li>{{ task.title }}</li> }
+          </ul>
+        } @else {
+          <p class="in-progress-empty">Aucune tâche en cours.</p>
+        }
+      </div>
+      <div class="stat done-stat"><span>{{ doneLabel() }}</span><strong class="done-count">{{ doneCount() }}</strong></div>
+      <div class="stat total-stat"><span>Total des tâches</span><strong class="total-count">{{ tasks().length }}</strong></div>
+    </section>
+
+    <section class="toolbar" aria-label="Recherche et filtres">
+      <div class="search-field">
+        <label for="search">Rechercher</label>
+        <input id="search" type="search" placeholder="Titre ou description" [ngModel]="search()" (ngModelChange)="search.set($event)">
+      </div>
+      <div>
+        <label for="filter-priority">Priorité</label>
+        <select id="filter-priority" [ngModel]="priority()" (ngModelChange)="priority.set($event)">
+          <option value="">Toutes</option>
+          <option value="haute">Haute</option>
+          <option value="moyenne">Moyenne</option>
+          <option value="basse">Basse</option>
+        </select>
+      </div>
+      <div>
+        <label for="filter-label">Étiquette</label>
+        <select id="filter-label" [ngModel]="label()" (ngModelChange)="label.set($event)">
+          <option value="">Toutes</option>
+          @for (item of labels(); track item) { <option [value]="item">{{ item }}</option> }
+        </select>
+      </div>
+      <button class="secondary-button" type="button" (click)="clearFilters()" [disabled]="!filterActive()">Réinitialiser</button>
+      <button class="secondary-button add-column" type="button" (click)="openColumn()" [disabled]="busy() || loading()">+ Colonne</button>
+    </section>
+
+    @if (columnEditor()) {
+      <form class="column-editor" (ngSubmit)="saveColumn()">
+        <div>
+          <label for="column-name">{{ columnId() === null ? 'Nouvelle colonne' : 'Renommer la colonne' }}</label>
+          <input id="column-name" name="columnName" required maxlength="60" [ngModel]="columnName()" (ngModelChange)="columnName.set($event)">
+        </div>
+        <button class="primary-button" type="submit" [disabled]="!columnName().trim() || busy()">Enregistrer</button>
+        <button type="button" class="secondary-button" (click)="columnEditor.set(false)" [disabled]="busy()">Annuler</button>
+      </form>
+    }
+
+    <div aria-live="polite" class="board-info">
+      @if (filterActive()) {
+        {{ visibleTasks().length }} résultat(s) · Réinitialisez les filtres pour déplacer les cartes.
+      } @else {
+        Déplacez les cartes par leur poignée ou utilisez les boutons pour les réordonner.
+      }
+    </div>
+    @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+    @if (error()) {
+      <div class="error-box" role="alert">{{ error() }}
+        <button type="button" class="text-button" (click)="runAction(() => refresh(), 'Tableau actualisé.')">Réessayer</button>
+      </div>
+    }
+
+    @if (loading()) {
+      <p role="status" class="board-empty">Chargement du tableau…</p>
+    } @else {
+      <section class="board" cdkDropListGroup aria-label="Tableau Kanban">
+        @for (column of columns(); track column.id) {
+          <section class="column" [class.done-column]="column.is_done"
+                   [class.column-in-progress]="isNamedColumn(column, 'En cours')"
+                   [class.column-waiting]="isNamedColumn(column, 'En attente')"
+                   [class.column-todo]="isNamedColumn(column, 'À faire')">
+            <div class="column-header">
+              <div><h2>{{ column.name }}</h2><span class="count">{{ countFor(column.id) }}</span></div>
+              <div class="column-actions">
+                <button class="icon-button" type="button" (click)="openColumn(column)" aria-label="Renommer la colonne" title="Renommer" [disabled]="busy()">✎</button>
+                <button class="icon-button" type="button" (click)="deleteColumn(column)" aria-label="Supprimer la colonne" title="Supprimer la colonne vide" [disabled]="columns().length <= 3 || column.is_done || countFor(column.id) > 0 || busy()">×</button>
+              </div>
+            </div>
+            <div class="cards" cdkDropList [cdkDropListData]="tasksFor(column.id)" [cdkDropListDisabled]="filterActive() || busy()" (cdkDropListDropped)="drop($event, column)">
+              @for (task of tasksFor(column.id); track task.id; let first = $first; let last = $last) {
+                <app-task-card cdkDrag [cdkDragData]="task" [cdkDragDisabled]="filterActive() || busy()" [task]="task" [done]="column.is_done" [busy]="busy()" [canUp]="!first && !filterActive()" [canDown]="!last && !filterActive()" (edit)="openTask(column.id, $event)" (remove)="deleteTask($event)" (reorder)="moveBy(task, $event)"></app-task-card>
+              } @empty {
+                <div class="empty-card" aria-live="polite">{{ filterActive() ? 'Aucun résultat' : 'Aucune tâche' }}</div>
+              }
+            </div>
+            @if (column.position < 3 || isNamedColumn(column, 'En cours') || isNamedColumn(column, 'En attente') || isNamedColumn(column, 'Terminé') || column.is_done) {
+              <button type="button" class="column-add" (click)="openTask(column.id)" [disabled]="busy()">+ Ajouter une tâche</button>
+            }
+          </section>
+        }
+      </section>
+    }
+  </main>
+  <footer>FlowBoard · MINIMAD Copyright 2026</footer>
+  @if (formOpen()) {
+    <app-task-form [task]="editing()" [columns]="columns()" [initialColumn]="initialColumn()" [busy]="busy()" [error]="formError()" (save)="saveTask($event)" (cancel)="formOpen.set(false)"></app-task-form>
+  }
+</div>
+}
