@@ -1,47 +1,61 @@
-# FlowBoard — MINIMAD (V0.1.0)
+# FlowBoard — MINIMAD
 
-Gestionnaire de tâches Kanban. Version locale, code volontairement simple pour être lu, testé et modifié. Ce projet a été préparé avec assistance IA sur la base de l'autorisation signalée par le candidat ; vérifier avec le responsable les modalités de remise et comprendre chaque fichier avant de présenter le travail.
+FlowBoard est une application de gestion de tâches de type Kanban. Elle permet d'organiser le travail dans des colonnes, de suivre les priorités et les échéances, et de gérer les comptes utilisateurs.
 
-## 1. Installation (Windows / VS Code)
+Version : 0.1.0 — documentation mise à jour le 12 décembre 2026.
 
-Prérequis : Python (3.12 ou plus récent), Node.js 24.19.0 ou compatible Angular 22, npm, Git. Le dépôt contient les sources, pas les dépendances ni une base de données personnelle.
+Ce projet a été réalisé à partir de recherches, de codes sources disponibles sur les forums, de projets gratuits accessibles sur GitHub et de ressources dont je disposais déjà.
 
-1. Décompresser le ZIP dans un **nouveau dossier**.
-2. Ouvrir ce dossier FlowBoard dans VS Code.
-3. Fermer les anciens serveurs qui utilisent les ports 8000 et 4200.
-4. Suivre les commandes PowerShell ci-dessous dans les deux terminaux de VS Code.
-5. Ouvrir http://localhost:4200.
+## Derniers correctifs
 
-### Installation manuelle (deux terminaux PowerShell)
+- Enregistrement de l'ordre des colonnes dans la base SQLite, avec contrôle des droits et validation de la position.
+- Séparation du déplacement des colonnes et de celui des cartes pour éviter les conflits de glisser-déposer.
+- Actualisation du statut en ligne toutes les 30 secondes ; un utilisateur sans signal depuis deux minutes est considéré hors ligne.
+- Ajout de tests Django pour la réorganisation des colonnes, les positions invalides et les accès aux colonnes d'un autre utilisateur.
+- Rétablissement de la configuration Django pour Coolify, avec conservation du volume de données.
 
-Depuis le dossier FlowBoard, premier terminal :
+Ces correctifs sont disponibles dans le [commit 76cd833](https://github.com/Petitart/Flowboard_min_2026/commit/76cd833dee95a87595e500802331822effd49c13). Leur validation en exécution reste à effectuer.
+
+## 1. Installation et lancement en local
+
+### Prérequis
+
+- Python 3.14 (version utilisée par le Dockerfile).
+- Node.js 24 et npm.
+- Git et Visual Studio Code.
+
+Cloner le dépôt puis ouvrir le dossier :
+
+```powershell
+git clone -b deploy-coolify https://github.com/Petitart/Flowboard_min_2026.git
+cd Flowboard_min_2026
+```
+
+Si le projet est déjà présent sur l'ordinateur, ouvrir directement son dossier dans VS Code.
+
+### Backend Django
+
+Dans le premier terminal PowerShell, depuis la racine du projet :
 
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py seed_demo
 .\.venv\Scripts\python.exe manage.py runserver
 ```
 
-La commande `seed_demo` est **facultative** : elle ajoute des données fictives et ne supprime aucune tâche. Sans elle, le tableau démarre avec les trois colonnes et aucune carte.
+Pour créer un administrateur, exécuter dans le dossier backend :
 
-FlowBoard demande une connexion. Depuis la page d’accueil, cliquer sur **Créer un compte**, saisir un nom d’utilisateur, un mot de passe d’au moins 8 caractères et sa confirmation. Le compte standard est créé dans la base SQLite et connecté immédiatement. Aucun compte administrateur n’est nécessaire pour utiliser le tableau. Les comptes existants continuent de fonctionner.
+```powershell
+.\.venv\Scripts\python.exe manage.py createsuperuser
+```
 
-Chaque compte dispose de ses propres colonnes et tâches. Une inscription publique reçoit le rôle **Membre** et ne peut consulter que son tableau. Pour initialiser un administrateur, créer un compte avec `python manage.py createsuperuser` ; depuis l’application, les administrateurs peuvent ensuite créer des comptes et attribuer les rôles **Administrateur** ou **Membre**. Un administrateur conserve également son espace personnel. Les données du tableau global existant sont rattachées au compte utilisateur le plus ancien lors de la migration.
+La commande `manage.py seed_demo` est facultative et sert à générer des données de démonstration. Ne pas remplacer une base SQLite existante contenant des données utiles.
 
-**Si l’inscription ne fonctionne pas :**
-- Utiliser un nom d’utilisateur sans espace et non encore utilisé.
-- Choisir un mot de passe d’au moins 8 caractères, différent du nom d’utilisateur, non courant et non composé uniquement de chiffres. Saisir exactement le même mot de passe dans la confirmation.
-- Ouvrir http://localhost:4200 (pas le port 8000 pour l’interface). Vérifier que les deux serveurs de la même version tournent sur les ports 8000 et 4200.
-- En cas d’erreur CSRF, actualiser la page et autoriser les cookies pour localhost. La protection CSRF reste active.
-- Si un autre serveur occupait déjà un port, arrêter l’ancien terminal (Ctrl+C), puis démarrer les deux serveurs de cette version. Exécuter `manage.py migrate` avant de démarrer Django.
+### Frontend Angular
 
-
-L'administration Django reste facultative. Pour créer un superutilisateur (administration uniquement), utiliser `python manage.py createsuperuser` dans l'environnement virtuel. Les comptes créés depuis la page d'inscription n'ont aucun droit d'administration.
-
-Deuxième terminal, depuis FlowBoard :
+Dans un deuxième terminal, depuis la racine du projet :
 
 ```powershell
 cd frontend
@@ -50,168 +64,199 @@ npm start
 ```
 
 - Interface : http://localhost:4200
-- API : http://127.0.0.1:8000/api/
+- API Django : http://127.0.0.1:8000/api/
 
-Laisse les deux terminaux ouverts. Pour les arrêter, utilise Ctrl+C dans chacun. Si les ports sont déjà utilisés, arrête l'ancien projet avant de relancer.
+Garder les deux terminaux ouverts. Pour arrêter les serveurs, utiliser Ctrl+C.
 
-### Utiliser le projet Git déjà créé
+Lors de la première utilisation, il est possible de créer un compte depuis l'écran d'inscription. Chaque utilisateur possède son propre tableau. Les administrateurs peuvent créer des comptes et modifier les rôles depuis « Mon compte ».
 
-L'archive est indépendante et ne contient ni historique Git fabriqué ni dossier .git. Si tu souhaites conserver ton dépôt existant, fais une sauvegarde avant toute fusion. Ne copie pas les fichiers aveuglément par-dessus ton travail. Compare les dossiers, garde ton propre dossier .git et tes commits, puis enregistre les changements que tu as réellement examinés et réalisés. Ne remplace pas une base SQLite contenant des données utiles.
+## 2. Technologies utilisées et justification
 
-## 2. Technologies
+| Technologie | Utilisation et raison du choix |
+| --- | --- |
+| Angular 22.2, TypeScript et CSS | Interface structurée en composants, réactive et adaptable aux écrans. |
+| Angular CDK | Gestion du glisser-déposer des tâches. |
+| Python et Django 6.1.4 | Gestion des données, des comptes, de l'authentification et des migrations. |
+| Django REST Framework 3.18.3 | Création d'une API REST pour relier le frontend et le backend. |
+| SQLite | Base légère, simple à installer et adaptée à cette première version. |
+| Docker Compose | Exécution du frontend et du backend dans des conteneurs séparés. |
+| Nginx et Gunicorn | Service de l'interface Angular et de l'application Django en production. |
+| Git, GitHub et Coolify | Suivi des modifications, publication du code et déploiement. |
 
-- Angular 22, TypeScript et CSS pour l'interface.
-- Angular CDK Drag & Drop pour le déplacement des cartes avec souris et écran tactile.
-- Python, Django 6.1.4 et Django REST Framework 3.18.3 pour l'API.
-- SQLite pour conserver les données localement. Les migrations créent la structure de la base.
-- Angular CLI : proxy /api vers le serveur Python, évitant une configuration CORS supplémentaire en développement.
+Les dépendances sont définies dans `backend/requirements.txt` et `frontend/package.json`. Le design reprend les couleurs de la charte MINIMAD : terre cuite, noir et blanc.
 
-Les dépendances sont listées dans `frontend/package.json` et `backend/requirements.txt`. La V0.1.0 reprend les trois couleurs demandées à partir de la charte fournie : terre cuite `#C35C38`, noir `#231F20`, blanc `#FFFFFF`. Les gris neutres et nuances de terre cuite servent à la lisibilité et aux badges. Le rouge #B42318 est réservé à la priorité haute dans les cartes et les statistiques. Tous les logos graphiques ont été retirés de l’interface : le nom FlowBoard est affiché en texte uniquement. Les textes placés directement sur les fonds terre cuite sont blancs dans les deux thèmes. L’en-tête du tableau ne comporte plus de ligne noire sous le bandeau. Les fonds sont gris clair (#F5F5F5) et gris très sombre (#1A1A1A), avec des blocs sans contour décoratif. Les polices Heading Now et TT Firs Neue sont utilisées si installées, sinon Arial ; aucun fichier de police propriétaire n'est fourni.
+## 3. Fonctionnalités réalisées
 
-La création rapide de tâches est retirée des colonnes En cours et Terminé ; la création générale et le déplacement des cartes restent disponibles.
+### Fonctionnalités obligatoires
 
-Le bouton **Mode sombre / Mode clair** est disponible à la connexion, à l’inscription et dans le tableau. Il change toutes les couleurs (cartes, formulaires, listes, fenêtres) et mémorise la préférence localement, même après rechargement et déconnexion. Les variables CSS centralisées dans `frontend/src/styles.css` définissent les deux thèmes.
+- Tableau Kanban avec les colonnes initiales À faire, En cours et Terminé.
+- Création, modification et suppression des tâches.
+- Titre, description, priorité, date d'échéance et étiquettes.
+- Déplacement et réorganisation des cartes dans les colonnes.
+- Recherche par titre ou description, filtres par priorité et étiquette.
+- Identification des tâches en retard et compteurs par colonne.
+- Enregistrement des tâches et de leur ordre dans SQLite.
+- Interface responsive, formulaires avec validation et messages d'erreur.
 
-### Justification des choix
+### Fonctionnalités supplémentaires
 
-- Angular : demandé par le brief, composants réutilisables et une interface réactive.
-- Django REST Framework : demandé par le brief, validation des données, authentification et API REST.
-- SQLite : une base locale simple à installer, sans serveur de base de données supplémentaire.
-- Angular CDK : déplacement des cartes sans implémenter toute la gestion de la souris et du tactile.
+- Inscription, connexion et déconnexion avec les sessions Django.
+- Tableau personnel pour chaque utilisateur.
+- Gestion des comptes et des rôles Administrateur / Membre.
+- Menu Mon compte avec les informations du profil et la gestion des utilisateurs pour les administrateurs.
+- Création, renommage et suppression des colonnes vides, sous réserve des règles du tableau.
+- Statistiques des tâches et des priorités.
+- Mode clair et mode sombre, préférence mémorisée dans le navigateur.
+- Confirmation avant suppression et contrôles d'accessibilité de base.
+- Déplacement horizontal des colonnes : route API de réorganisation et enregistrement de l'ordre ajoutés ; essais à confirmer.
+- Affichage du statut en ligne/hors ligne : signal de présence toutes les 30 secondes et actualisation du statut dans le menu Mon compte ; essais à confirmer.
 
-### Difficultés rencontrées
-
-- L'installation sur Windows nécessite de lancer les commandes dans les bons dossiers et avec l'interpréteur de l'environnement virtuel.
-- Une nouvelle archive ne contient pas les comptes ni les tâches de la base précédente ; il faut conserver sa base SQLite personnelle.
-- Le passage entre deux colonnes nécessite de mettre à jour la position des cartes côté serveur.
-- Une session absente à l'ouverture est un état normal : l'API renvoie maintenant 200 sans utilisateur, sans erreur console.
-
-## 3. Organisation des fichiers à comprendre
+## 4. Organisation du projet
 
 ```text
 FlowBoard/
   backend/
-    config/
-      settings.py       configuration Django et SQLite
-      urls.py           routes de l'API
+    config/              Configuration Django et routes API
     tasks/
-      models.py         Task et Column : tables de données
-      serializers.py    validation, conversion JSON, inscription
-      views.py          opérations CRUD et déplacement
-      migrations/       évolution de la base de données
-      tests.py          tests de l'API
-    manage.py           commandes Django
+      models.py          Modèles de données
+      serializers.py     Validation et conversion des données
+      views.py           Gestion des requêtes API
+      migrations/        Évolution de la base de données
+      tests.py           Tests Django
+    manage.py
     requirements.txt
+    Dockerfile
   frontend/
-    src/
-      app/
-        models.ts       types TypeScript
-        api.service.ts  communication HTTP avec Django
-        auth.service.ts session, inscription et connexion
-        login/          page de connexion et création du compte
-        app.ts          logique principale et état du tableau
-        app.html        interface du tableau
-        task-card.ts    composant carte
-        task-form.ts    composant formulaire
-      styles.css        mise en page, thèmes clair/sombre et responsive
-      main.ts           démarrage Angular
-    proxy.conf.json
+    src/app/             Composants et services Angular
+    src/styles.css       Styles et thèmes
     package.json
+    nginx.conf
+    Dockerfile
+  docker-compose.yml
+  README.md
 ```
 
-## 4. Fonctionnement
+Angular communique avec Django via des requêtes HTTP. Django contrôle les droits d'accès, valide les informations et enregistre les données dans SQLite.
 
-Une carte appartient à une colonne. Son champ `position` détermine sa place dans la colonne. Le formulaire Angular transmet les données à Django par requête HTTP. Le sérialiseur valide les champs. Django écrit dans SQLite. Angular recharge les données depuis l'API après chaque modification.
+| Méthode | Route | Fonction |
+| --- | --- | --- |
+| POST | /api/auth/login/ | Connexion |
+| POST | /api/auth/register/ | Inscription |
+| GET | /api/auth/me/ | Utilisateur connecté ou session absente |
+| POST | /api/auth/logout/ | Déconnexion |
+| GET / POST | /api/tasks/ | Liste et création des tâches |
+| PATCH / DELETE | /api/tasks/{id}/ | Modification et suppression |
+| POST | /api/tasks/{id}/move/ | Déplacement d'une tâche |
+| GET / POST | /api/columns/ | Liste et création des colonnes |
+| PATCH / DELETE | /api/columns/{id}/ | Modification et suppression |
+| POST | /api/columns/{id}/move/ | Réorganisation d'une colonne |
+| POST | /api/auth/presence/ | Signal de présence |
+| GET / POST | /api/users/ | Gestion des comptes par un administrateur |
+| PATCH | /api/users/{id}/ | Modification du rôle |
 
-| Méthode | Route | Rôle |
-|---|---|---|
-| GET | /api/auth/csrf/ | Initialiser le cookie CSRF |
-| POST | /api/auth/login/ | Ouvrir une session (`username`, `password`) |
-| POST | /api/auth/register/ | Créer un compte standard (`username`, `password`, `password_confirmation`) et ouvrir une session |
-| GET | /api/auth/me/ | Lire l’utilisateur connecté, ou aucun utilisateur si la session est absente |
-| POST | /api/auth/presence/ | Actualiser le statut en ligne de la session connectée |
-| POST | /api/auth/logout/ | Fermer la session |
-| GET | /api/tasks/ | Lire les tâches (session requise) |
-| POST | /api/tasks/ | Créer |
-| PUT / PATCH | /api/tasks/{id}/ | Modifier |
-| DELETE | /api/tasks/{id}/ | Supprimer |
-| POST | /api/tasks/{id}/move/ | Déplacer vers une colonne et un index |
-| GET / POST | /api/columns/ | Lire / créer les colonnes |
-| PATCH / DELETE | /api/columns/{id}/ | Renommer / supprimer une colonne |
+## 5. Déploiement sur Coolify
 
-Le déplacement reçoit deux valeurs : l'identifiant de la colonne de destination et l'index de la carte. Le back-end recalcule l'ordre dans les colonnes concernées au sein d'une transaction.
+La branche utilisée pour le déploiement est `deploy-coolify`.
 
-Le stockage local du navigateur n'est utilisé que pour le choix du thème, jamais pour les tâches.
+Dépôt : https://github.com/Petitart/Flowboard_min_2026/tree/deploy-coolify
 
-## 5. Fonctionnalités
+Le fichier `docker-compose.yml` contient deux services : frontend (port interne 80) et backend (port interne 8000). Le frontend attend que le backend soit opérationnel avant de démarrer.
 
-### Obligatoires
+Dans Coolify :
 
-- Trois colonnes initiales : À faire, En cours, Terminé, avec compteurs.
-- Création, modification et suppression avec confirmation.
-- Titre obligatoire, description facultative, priorité haute rouge, priorité moyenne terre cuite, priorité basse neutre, date et étiquettes.
-- Glisser-déposer entre colonnes et réordonnancement dans une colonne.
-- Recherche sur le titre et la description, filtres priorité et étiquette combinables.
-- Indication des tâches en retard (sauf celles terminées).
-- Persistance de toutes les tâches et de leur ordre dans SQLite.
-- Responsive : colonnes en défilement horizontal sur petit écran.
-- Modale avec validation, gestion des états vides et messages d'erreur.
+1. Sélectionner le dépôt GitHub et la branche `deploy-coolify`.
+2. Utiliser Docker Compose avec le fichier `docker-compose.yml` à la racine.
+3. Configurer les variables d'environnement suivantes avec les valeurs réelles du serveur :
 
-### Bonus inclus
+| Variable | Valeur attendue |
+| --- | --- |
+| DJANGO_SECRET_KEY | Clé secrète unique et privée |
+| DJANGO_ALLOWED_HOSTS | Nom de domaine public, sans https:// |
+| DJANGO_CSRF_TRUSTED_ORIGINS | Origine complète, par exemple https://flowboard.example.com |
 
-- Inscription avec validation du mot de passe et prévention des doublons ; connexion et déconnexion par session Django.
-- Thème sombre/clair mémorisé sur toutes les pages, y compris la connexion et l’inscription.
-- Transitions, retours visuels, animations CDK et animation légère de la modale.
-- Statistiques : total, terminées, retards, compteurs par statut et priorité.
-- Création et renommage de colonnes, suppression de colonnes vides en gardant au moins trois colonnes et une colonne terminée.
-- Les administrateurs voient le statut En ligne / Hors ligne dans la fenêtre Comptes utilisateurs ; il est actualisé toutes les 30 secondes et devient Hors ligne après deux minutes sans signal.
-- Tests automatisés du back-end.
-- Accessibilité de base : labels, focus visible, formulaire natif, boutons de réordonnancement clavier ; changement de statut accessible depuis le formulaire.
+4. Associer le domaine HTTPS au service frontend, port 80.
+5. Lancer le déploiement et consulter les logs des deux services.
 
-### Limites et améliorations
+Le mode production est activé par `FLOWBOARD_PRODUCTION=1` dans Docker Compose. Django utilise le fichier `/data/db.sqlite3`, stocké dans le volume persistant `flowboard_data`. Les migrations et la collecte des fichiers statiques sont exécutées au démarrage du backend.
 
-- Le tableau reste collaboratif et partagé entre les comptes connectés (pas de tableaux privés). L’inscription est libre dans cette version locale ; avant une ouverture à une vraie équipe, décider des règles d’invitation, de modération et des permissions.
-- Configuration prévue pour le développement local : avant toute mise en ligne, configurer les hôtes et origines CSRF autorisés, HTTPS, cookies sécurisés, secrets, permissions métier, sauvegardes et hébergement.
-- Pour éviter toute ambiguïté d'index lors d'un déplacement, le glisser-déposer et les flèches de réordonnancement sont désactivés quand un filtre est actif. On peut néanmoins modifier le statut via le formulaire.
-- Les étiquettes sont des textes séparés par des virgules ; leur nuance est déterminée de façon stable à partir du texte. Les statuts et priorités restent identifiables par leurs libellés ; le rouge signale la priorité haute.
-- La colonne terminée ne peut pas être supprimée, et les colonnes contenant des tâches doivent être vidées avant suppression.
-- Les outils d'accessibilité de base ne constituent pas un audit WCAG. Le contraste des petits textes blancs sur fond terre cuite de la charte reste à vérifier.
-- Pas de déploiement public ni de vidéo de démonstration fournis ; prépare la démonstration et le README final à partir de tes propres essais.
+Ne jamais supprimer ce volume pour effectuer une simple mise à jour. Sauvegarder régulièrement la base et conserver les secrets uniquement dans les variables d'environnement.
 
-## 6. Tests
+### Récupérer une mise à jour sur son ordinateur
 
-Back-end (depuis backend, sous Windows) :
+Depuis la racine du projet, vérifier que la branche active est `deploy-coolify` et que le dossier de travail est propre :
+
+```powershell
+git branch --show-current
+git status
+git pull --ff-only origin deploy-coolify
+git log -1 --oneline
+```
+
+En cas de modifications locales, les conserver dans un commit avant de synchroniser les branches. Aucun effacement de la base de données locale n'est nécessaire.
+
+### Envoyer une mise à jour
+
+Depuis la racine du projet, sur la branche `deploy-coolify` :
+
+```powershell
+git branch --show-current
+git status
+git add -A
+git diff --cached --stat
+git commit -m "Mise à jour de FlowBoard"
+git pull --rebase origin deploy-coolify
+git push origin deploy-coolify
+```
+
+Avant de valider le commit, vérifier que les fichiers indexés ne contiennent ni secrets ni base de données personnelle. En cas de conflit Git, le résoudre avant le push. Dans Coolify, cliquer sur Redeploy si le déploiement automatique n'est pas activé.
+
+### État du déploiement
+
+Un échec du contrôle de santé du backend a été constaté le 11 décembre 2026. La configuration de production Django a été rétablie (fichiers statiques, domaines autorisés, cookies sécurisés et base persistante). Le résultat du nouveau déploiement reste à vérifier dans Coolify.
+
+## 6. Difficultés rencontrées
+
+- La mise en place du survol et du glisser-déposer a été un peu difficile, car c’était la première fois que je réalisais ce type de fonctionnalité.
+- Installation et lancement des deux serveurs dans les bons dossiers sous Windows.
+- Synchronisation entre Angular et Django, notamment pour l'ordre des tâches.
+- Gestion des sessions, des droits utilisateurs et de la protection CSRF.
+- Synchronisation des branches Git et résolution des problèmes lors des mises à jour.
+- Passage du développement local à Docker et Coolify, notamment le contrôle de santé et la configuration de production.
+
+## 7. Améliorations envisagées
+
+La priorité est de terminer les vérifications de déploiement et de réorganisation, puis de faire évoluer l'application selon les besoins des utilisateurs.
+
+- Gestion de plusieurs tableaux et partage des tâches entre les membres.
+- Attribution des tâches, commentaires et pièces jointes.
+- Notifications et rappels des échéances.
+- Historique des modifications et suivi des activités.
+- Amélioration des icônes, boutons, contrastes et de l'expérience mobile.
+- Sauvegardes automatiques et migration éventuelle vers PostgreSQL si les besoins augmentent.
+
+## 8. Tests et vérifications
+
+Backend, depuis le dossier backend :
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py check
 .\.venv\Scripts\python.exe manage.py test
 ```
 
-Les tests couvrent les colonnes initiales, les opérations de gestion des tâches, les déplacements, la validation, les sessions, la protection CSRF et l’inscription (compte standard, doublon, confirmation et robustesse du mot de passe).
-
-Front-end (depuis frontend) :
+Frontend, depuis le dossier frontend :
 
 ```powershell
 npm run build
 ```
 
-Vérifications de cette version : 19 tests Django réussis, compilation Angular réussie. Parcours Chromium : inscription, contrôle de la confirmation et des doublons, connexion automatique, session persistante, création d’une tâche, déconnexion, reconnexion, thèmes sur les pages de connexion et d’inscription ainsi que sur le tableau, le formulaire, persistance du thème, et affichage mobile. Les textes sur fond terre cuite sont blancs et aucun logo graphique n’est affiché. Le parcours normal du tableau (création, rechargement, recherche, filtres combinés, glisser-déposer entre colonnes et dans une colonne, modification, suppression, gestion des colonnes, thème et affichage tablette/mobile) est également validé dans Chromium. La priorité haute est rouge dans les cartes et les statistiques, les boutons d’ajout des deux colonnes concernées sont absents. Aucune erreur dans la console pendant le parcours normal testé. Les refus HTTP lors d’une saisie réellement invalide ou d’un accès protégé sont attendus. La vérification de session à l’ouverture ne renvoie plus de 403. Les commandes d’installation PowerShell restent à exécuter sur ton poste.
+Vérifications à effectuer avant la livraison : inscription, connexion, droits des comptes, création et modification des tâches, déplacement, recherche, filtres, persistance après actualisation, thème et affichage mobile. Tester également la conservation des données après redéploiement.
 
-Vérifications manuelles à répéter sur ton poste : créer une tâche, actualiser, modifier puis déplacer, filtrer, supprimer et faire un essai sur un écran mobile. Tester les cas invalides et ouvrir la console navigateur. Ne considérer comme validé que ce que tu as réellement vérifié.
+Pour vérifier les derniers correctifs, déplacer une colonne puis actualiser la page : son nouvel emplacement doit être conservé. Vérifier ensuite le déplacement des cartes entre colonnes. Ouvrir deux sessions dans des navigateurs distincts et contrôler le statut en ligne/hors ligne depuis un compte administrateur. Vérifier enfin qu'un membre ne peut pas accéder au tableau d'un autre utilisateur.
 
-## 7. GitHub et remise du projet
+Les résultats des tests doivent être confirmés sur la dernière version ; les résultats obtenus sur les versions antérieures ne suffisent pas à valider les nouvelles modifications.
 
-Le dépôt Git est obligatoire. Cette version est un import organisé du code v0.1.0 déjà publié dans [Flowboard_minimad](https://github.com/rojocrys-dev/Flowboard_minimad). Le nouveau dépôt public est [Flowboard](https://github.com/rojocrys-dev/Flowboard). Les commits d'import sont séparés par thèmes ; ils ne constituent pas un historique du développement initial au fil des jours. Conserver l'historique existant s'il y en a un et vérifier `git status` et `git log --oneline` dans le dossier du projet. Si aucun dépôt n'existe, utiliser `git init`. Ne pas inventer d'anciens commits ; documenter les changements réellement réalisés.
+## 9. Remise du projet
 
-Le fichier `.gitignore` exclut les dépendances et la base SQLite. Avant d'envoyer le code, vérifier les fichiers indexés pour ne pas publier de base, de secrets, de mots de passe ou d'environnement virtuel. Cloner le dépôt pour récupérer le projet et poursuivre le développement avec les véritables commits. Le dépôt étant public, le responsable IT peut consulter et cloner le code sans invitation.
+Le code est disponible dans le dépôt GitHub indiqué ci-dessus. L'adresse de démonstration ou la vidéo de présentation doit être communiquée après vérification du fonctionnement.
 
-Le brief demande les liens du dépôt et d'une démo en ligne ou, à défaut, d'une vidéo de 2 à 3 minutes. La mise en ligne et la vidéo ne sont pas incluses dans le code source. La démonstration doit être faite avec des données fictives, en présentant la création, le déplacement, les filtres, la persistance et les thèmes. La date limite indiquée dans le brief est le 12 décembre 2026 à 12 h.
-
-## 8. Documentation officielle
-
-- Angular : https://angular.dev
-- Angular CDK : https://angular.dev/guide/drag-drop
-- Django : https://docs.djangoproject.com/en/6.1/
-- Django REST Framework : https://www.django-rest-framework.org/tutorial/quickstart/
-- Git : https://git-scm.com/book/fr
-- GitHub : https://docs.github.com/fr/repositories
+Merci pour le temps consacré à l'évaluation de ce projet et pour l'opportunité de présenter FlowBoard. Cette première version pourra évoluer progressivement selon les retours et les besoins des utilisateurs.
